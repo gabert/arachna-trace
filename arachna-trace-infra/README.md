@@ -37,13 +37,12 @@ The infra build and the demos build are independent of each other —
 once the agent libs are in local m2, infra and demos can build in any
 order or in parallel.
 
-## Docs
+## Configuration
 
-- [Deployment modes](docs/reference/deployment-modes.md) — local, embedded, distributed
-- [Collector config](docs/reference/collector-config.md)
-- [Processor config](docs/reference/processor-config.md)
-- [Record format / collector relay internals](docs/internals/record-format.md)
-- [Processor internals](docs/internals/processor.md)
+All options are explained in the configuration files:
+
+- [arachna-collector.cfg](record-collector-server/arachna-collector.cfg)
+- [arachna-processor.cfg](record-processor-server/arachna-processor.cfg)
 
 ## Release / Docker
 

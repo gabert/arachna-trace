@@ -48,4 +48,4 @@ at the top of `arachna-agent.cfg`) and look for the AR / AX block on
 `["CHANGED", "sneaky"]`.
 
 For how to read the resulting `.dft` files, see
-[`../../../arachna-trace-agents/docs/reading-a-trace.md`](../../../arachna-trace-agents/docs/reading-a-trace.md).
+[`spec/TAGS.md`](../../../spec/TAGS.md).

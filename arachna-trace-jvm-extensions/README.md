@@ -38,14 +38,6 @@ own SPI impl:
 That's the entire recipe. The reference impls in this directory don't do
 anything more elaborate — what you see is what you get.
 
-**Before you go to production, read
-[SPI wiring](../arachna-trace-agents/jvm/docs/reference/spi-wiring.md).**
-It walks the full chain end-to-end — what each file does, how the agent's
-ServiceLoader picks impls, the common failure modes (with the exact error
-messages they produce), and the inspection commands you'd run against a
-deployed JVM to verify each piece. Worth ~5 minutes of reading; saves
-hours of "why isn't my resolver being used?" later.
-
 ## Why a separate reactor
 
 These impls have **no dependency on the agent's internals** — no ByteBuddy,

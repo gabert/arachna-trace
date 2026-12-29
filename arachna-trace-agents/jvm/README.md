@@ -8,10 +8,7 @@ target JVM without any code changes.
 For solution-level context (what Arachna Trace is and why), see the
 [repo root README](../../README.md). For the language-neutral wire-format
 contract that any Arachna Trace agent must implement, see
-[../../spec/SPEC.md](../../spec/SPEC.md). For agent-generic concepts
-that apply to any future non-JVM agent (mutation detection, request-id
-propagation, truncation contract), see
-[../docs/](../docs/).
+[../../spec/SPEC.md](../../spec/SPEC.md).
 
 ## Build
 
@@ -54,10 +51,9 @@ Inline config overrides file values:
 java -javaagent:agent.jar="config=arachna-agent.cfg&serialize_values=false" -jar app.jar
 ```
 
-For all configuration options, see
-[docs/reference/agent-config.md](docs/reference/agent-config.md). For SPI resolver setup, the
-Spring Boot demo, and reading traces, see
-[docs/getting-started.md](docs/getting-started.md).
+All options are explained in [arachna-agent.cfg](arachna-agent.cfg). Session
+and Hibernate resolvers are described in
+[arachna-trace-jvm-extensions](../../arachna-trace-jvm-extensions/README.md).
 
 ## Trace format
 
@@ -65,7 +61,7 @@ Output goes to `<session_dump_location>/SESSION-<yyyyMMdd-HHmmss>/` with one
 `.dft` file per thread. A fragment looks like this:
 
 ```
-VR;1.3
+VR;1.4
 TS;1730412345678
 SI;alice-session-01
 MS;com.example::BookService.findByAuthor(long) -> java.util::List [public]
@@ -98,36 +94,6 @@ RE;[{"object_id":101,"class":"java.util.ArrayList","value":[...]}]
 
 The full normative tag specification is in [../../spec/TAGS.md](../../spec/TAGS.md).
 
-## Documentation
-
-JVM-specific docs in [docs/](docs/):
-
-- [Getting Started](docs/getting-started.md) -- build, attach, configure
-- [Agent Configuration](docs/reference/agent-config.md) -- all options for the JVM agent
-- [Performance](docs/reference/performance.md) -- measured agent overhead per traced call, with and without value serialization
-- [Architecture](docs/architecture.md) -- JVM agent data flow and modules
-
-Generic any-agent docs in [../docs/](../docs/):
-
-- [Concepts](../docs/concepts.md) -- terminology
-- [Mutation Detection](../docs/mutation-detection.md)
-- [Request ID propagation](docs/request-id.md)
-- [Truncation contract](../docs/truncation.md)
-- [Serialize modes](../docs/serialize-modes.md)
-
-Server-side docs in [../../arachna-trace-infra/docs/](../../arachna-trace-infra/docs/):
-
-- [Deployment Modes](../../arachna-trace-infra/docs/reference/deployment-modes.md) -- local, embedded, distributed
-
-Wire-format contract in [../../spec/](../../spec/):
-
-- [SPEC.md](../../spec/SPEC.md) -- top-level overview
-- [TAGS.md](../../spec/TAGS.md) -- rendered tag-line specification
-
-For contributing, see [../../CONTRIBUTING.md](../../CONTRIBUTING.md) — extension
-points for IDE plugins, embedded-DuckDB mode, and non-Java agents are
-described there.
-
 ## License
 
 Apache License 2.0. See [LICENSE](../../LICENSE) at the repository root.
@@ -149,5 +115,5 @@ else lives in sibling top-level reactors:
 |---|---|
 | [`../../arachna-trace-shared/`](../../arachna-trace-shared/) | Language-neutral codec, renderer, AgentRun, binary wire types, and the SPI api interfaces. |
 | [`../../arachna-trace-jvm-extensions/`](../../arachna-trace-jvm-extensions/) | Reference SPI implementations for the JVM ecosystem (`session-resolver-config`, `session-resolver-spring`, `jpa-proxy-resolver-hibernate`). Each is a self-contained single-class plugin JAR; users either drop them onto the application classpath or copy them as templates for their own. |
-| [`../../arachna-trace-infra/`](../../arachna-trace-infra/) | Server-side pipeline — collector, processor, query, ClickHouse schema. |
+| [`../../arachna-trace-infra/`](../../arachna-trace-infra/) | Server-side pipeline — collector, processor, ClickHouse schema. |
 | [`../../arachna-trace-demos/jvm/`](../../arachna-trace-demos/jvm/) | Sample apps with the agent attached. |

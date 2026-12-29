@@ -304,8 +304,8 @@ envelopes it references — never the children's content.
   The cycle marker collapses to the same `__ref__` shape as a
   non-root envelope, so both traversal directions produce the
   same `own_hash`. (This is the mitigation for the cyclic-graph
-  false positives catalogued in
-  [process/KNOWN_BUGS.md → D-09](../arachna-trace-agents/docs/process/KNOWN_BUGS.md).)
+  false positives of `hash`: the same cyclic graph gets a different
+  `hash` depending on the object from which it is entered.)
 - The envelope's `object_id` or `class` is renumbered between
   agent runs (those keys are stripped from the own-hash input
   at root, per §7.2 step 1).
@@ -322,7 +322,7 @@ envelope's problem.
   `own_hash` transition, not as `hash` drift caused by child
   mutations.
 - **Cycle-direction invariance** — sidesteps the false positives
-  catalogued in [process/KNOWN_BUGS.md → D-09](../arachna-trace-agents/docs/process/KNOWN_BUGS.md).
+  that `hash` gives for cyclic graphs.
 - **Indexed cross-call lookup** — `payloads.own_hashes` is a
   `LowCardinality(String)` array column with a bloom-filter
   index, so `WHERE has(own_hashes, '<hex>')` finds every call
@@ -495,8 +495,7 @@ Mutate Book's `isbn` to `"9780620"`:
 3. Author's `__meta__.hash` changes even though *Author's own
    fields* didn't move. That's the Merkle propagation — the
    reason `own_hash` exists as well (a sibling hash that
-   ignores child content; see
-   [concepts.md](../arachna-trace-agents/docs/concepts.md)).
+   ignores child content; see §7).
 
 ### A note on illustrative vs real bytes
 

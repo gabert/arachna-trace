@@ -583,7 +583,7 @@ class ArachnaTraceAdviceRecordingTest {
     void reentrantRecordingIsRefused() {
         // While a recorder call is encoding values, instrumented code invoked
         // by the serializer (e.g. Jackson calling a traced enum's values())
-        // must not be recorded — B-07 in KNOWN_BUGS.md was an unbounded
+        // must not be recorded — bug B-07 was an unbounded
         // recursion ending in StackOverflowError.
         RequestContext.State ctx = RequestContext.state();
         assertTrue(ctx.enterRecorder(), "guard must be clear before the test");
@@ -607,7 +607,7 @@ class ArachnaTraceAdviceRecordingTest {
 
     @Test
     void recordExitWithoutMatchingEntryIsSilentlyIgnored() {
-        // Defensive against contract violation (B-01 in KNOWN_BUGS.md):
+        // Defensive against contract violation (bug B-01):
         // if recordExit somehow runs without a matching recordEntry having
         // pushed a UUID onto CALL_STACK, it must abort before mutating any
         // state — not emit a wrong-id ME, not decrement depth.

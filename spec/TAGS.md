@@ -179,7 +179,7 @@ The session directory's `yyyyMMdd-HHmmss` MUST match the producer's
 agent-run start time, formatted with that pattern in UTC.
 
 A non-Java agent writing the file destination MUST follow this
-layout exactly so the reference UI / file-replay tooling can find
+layout exactly so file-reading tools can find
 its output.
 
 ## 8. What the text view is NOT

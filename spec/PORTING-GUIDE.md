@@ -178,11 +178,8 @@ The file destination is the easiest path to a working agent. Layout:
 `run.json` carries the `AgentRun` fields as snake_case JSON
 (TRANSPORT.md §5.2). Each `.dft` file starts with `VR;<major>.<minor>`.
 
-The reference processor has a "directory-replay" mode (not yet
-shipped, but trivial: walk a SESSION directory, read run.json,
-parse each `.dft` as a tag stream, emit ParsedCalls). Until that
-ships, you can validate file output by hand or by writing a
-file-replay client of your own.
+`RecordingReader` in `arachna-trace-review/` reads this layout and is a
+small example of a consumer. You can also validate the files by hand.
 
 ## 6. HTTP destination details
 

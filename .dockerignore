@@ -12,8 +12,4 @@
 README.md
 TASKS.md
 LICENSE
-doc/
 spec/
-arachna-trace-agents/docs/
-arachna-trace-agents/jvm/docs/
-arachna-trace-infra/docs/

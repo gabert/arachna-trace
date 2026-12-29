@@ -61,7 +61,7 @@ copy=config/local.properties
 agent.jpa_proxy_resolver=hibernate
 ```
 
-`copy` names files the scenario needs but git does not have. Resolvers must be on the application's classpath; see [agent-config.md](../arachna-trace-agents/jvm/docs/reference/agent-config.md).
+`copy` names files the scenario needs but git does not have. Resolvers must be on the application's classpath; see [arachna-trace-jvm-extensions](../arachna-trace-jvm-extensions/README.md). All agent options are explained in [arachna-agent.cfg](../arachna-trace-agents/jvm/arachna-agent.cfg).
 
 ## Same input, same data
 

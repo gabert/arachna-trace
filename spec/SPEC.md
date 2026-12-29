@@ -1,6 +1,6 @@
 # Arachna Trace Trace Format — Specification
 
-**Status:** Draft. Wire format frozen at v1.3 (`major=1`, `minor=3`).
+**Status:** Draft. Wire format frozen at v1.4 (`major=1`, `minor=4`).
 **Audience:** People writing a Arachna Trace agent in a language other than
 Java, or people writing a non-reference processor that consumes the
 format.
@@ -118,7 +118,7 @@ The wire format carries a 32-bit version: `major:int16` followed by
   5-byte frame header and skipping past `payload_len` bytes
   (see [WIRE-FORMAT §3](WIRE-FORMAT.md)).
 
-Current version: **`major = 1`, `minor = 3`**. The format is pre-1.0
+Current version: **`major = 1`, `minor = 4`**. The format is pre-1.0
 in the sense that there are no external consumers; the major has
 nonetheless been used as `1` from the start. A future change of
 governance (e.g. opening the spec to outside implementors) MAY
@@ -146,7 +146,7 @@ are independent: a v1.3 agent and a v1.4 agent both emit
 agent-version strings, but only the wire-format VERSION record tells
 a parser how to read the bytes. When VERSION is missing from a
 Kafka message, the consumer SHOULD assume the same wire version the
-last seen VERSION declared, defaulting to v1.3 if none has been
+last seen VERSION declared, defaulting to v1.4 if none has been
 seen. A future minor version SHOULD make VERSION mandatory on every
 batch, so this defaulting can be removed.
 
@@ -225,7 +225,6 @@ code, not in the spec. File issues against either as appropriate.
 
 ## 10. License & change control
 
-(Placeholder — to be filled when Arachna Trace chooses an OSS license and
-a public RFC process. Until then: changes to this spec are accepted
-via PR with maintainer review, and breaking changes require a major
-version bump per §5.)
+Apache License 2.0, like the rest of the repository. Changes to this
+spec are accepted via PR with maintainer review, and breaking changes require a major
+version bump per §5.
