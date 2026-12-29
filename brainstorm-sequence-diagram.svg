@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="12">
+  <title>Sequence diagram extracted from a single request</title>
+  <defs>
+    <marker id="arr-call" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <marker id="arr-return" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0,0 L10,5 L0,10" fill="none" stroke="#777" stroke-width="1"/>
+    </marker>
+  </defs>
+
+  <text x="20" y="22" font-size="14" font-weight="bold" fill="#222">Sequence diagram extracted from a single request</text>
+  <text x="20" y="40" font-size="11" fill="#666">Lanes = this_id instances · arrows = method calls · auto-generated from one trace (top-level depth shown)</text>
+  <text x="20" y="58" font-size="11" fill="#666">Request: POST /orders   RI #req-7f3a   session #sess-04   124 ms total</text>
+
+  <!-- Client label (no lifeline) -->
+  <text x="20" y="100" font-weight="bold" fill="#444">Client</text>
+  <text x="20" y="116" font-size="10" fill="#888">(HTTP)</text>
+
+  <!-- participant headers -->
+  <g>
+    <rect x="50" y="80" width="140" height="42" rx="4" fill="#eef2f7" stroke="#9bb6d8"/>
+    <text x="120" y="100" font-weight="bold" fill="#222" text-anchor="middle">OrderController</text>
+    <text x="120" y="114" fill="#666" text-anchor="middle">#1001</text>
+
+    <rect x="230" y="80" width="140" height="42" rx="4" fill="#eef2f7" stroke="#9bb6d8"/>
+    <text x="300" y="100" font-weight="bold" fill="#222" text-anchor="middle">OrderService</text>
+    <text x="300" y="114" fill="#666" text-anchor="middle">#1102</text>
+
+    <rect x="410" y="80" width="140" height="42" rx="4" fill="#eef2f7" stroke="#9bb6d8"/>
+    <text x="480" y="100" font-weight="bold" fill="#222" text-anchor="middle">CustomerRepo</text>
+    <text x="480" y="114" fill="#666" text-anchor="middle">#1103</text>
+
+    <rect x="590" y="80" width="140" height="42" rx="4" fill="#eef2f7" stroke="#9bb6d8"/>
+    <text x="660" y="100" font-weight="bold" fill="#222" text-anchor="middle">PricingService</text>
+    <text x="660" y="114" fill="#666" text-anchor="middle">#1104</text>
+
+    <rect x="770" y="80" width="140" height="42" rx="4" fill="#eef2f7" stroke="#9bb6d8"/>
+    <text x="840" y="100" font-weight="bold" fill="#222" text-anchor="middle">OrderRepo</text>
+    <text x="840" y="114" fill="#666" text-anchor="middle">#1106</text>
+  </g>
+
+  <!-- lifelines -->
+  <g stroke="#bbb" stroke-dasharray="3 4">
+    <line x1="120" y1="122" x2="120" y2="585"/>
+    <line x1="300" y1="122" x2="300" y2="585"/>
+    <line x1="480" y1="122" x2="480" y2="585"/>
+    <line x1="660" y1="122" x2="660" y2="585"/>
+    <line x1="840" y1="122" x2="840" y2="585"/>
+  </g>
+
+  <!-- activation bars -->
+  <g fill="#dbe7f5" stroke="#9bb6d8">
+    <rect x="115" y="140" width="10" height="420"/>
+    <rect x="295" y="170" width="10" height="365"/>
+    <rect x="475" y="210" width="10" height="20"/>
+    <rect x="475" y="260" width="10" height="20"/>
+    <rect x="655" y="320" width="10" height="125"/>
+    <rect x="665" y="350" width="10" height="20"/>
+    <rect x="665" y="395" width="10" height="20"/>
+    <rect x="835" y="475" width="10" height="30"/>
+  </g>
+
+  <!-- entry: Client → OrderController -->
+  <line x1="50" y1="140" x2="115" y2="140" stroke="#444" stroke-width="1.2" marker-end="url(#arr-call)"/>
+  <text x="52" y="134" font-size="11" fill="#444">createOrder(req)</text>
+  <text x="52" y="155" font-size="10" fill="#888">POST /orders   :12</text>
+
+  <!-- assemble -->
+  <line x1="125" y1="170" x2="295" y2="170" stroke="#444" stroke-width="1.2" marker-end="url(#arr-call)"/>
+  <text x="135" y="164" font-size="11" fill="#444">assemble(cart, custId)</text>
+  <text x="135" y="184" font-size="10" fill="#888">:18   CI #71</text>
+
+  <!-- loadCustomer -->
+  <line x1="305" y1="210" x2="475" y2="210" stroke="#444" stroke-width="1.2" marker-end="url(#arr-call)"/>
+  <text x="315" y="204" font-size="11" fill="#444">loadCustomer(custId)</text>
+  <text x="315" y="222" font-size="10" fill="#888">:42   CI #72</text>
+
+  <line x1="475" y1="230" x2="305" y2="230" stroke="#777" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr-return)"/>
+  <text x="315" y="244" font-size="11" fill="#3a64a8">↩ Customer #2103  [BORN]</text>
+
+  <!-- loadAddress -->
+  <line x1="305" y1="260" x2="475" y2="260" stroke="#444" stroke-width="1.2" marker-end="url(#arr-call)"/>
+  <text x="315" y="254" font-size="11" fill="#444">loadAddress(custId)</text>
+  <text x="315" y="272" font-size="10" fill="#888">:43   CI #73</text>
+
+  <line x1="475" y1="280" x2="305" y2="280" stroke="#777" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr-return)"/>
+  <text x="315" y="294" font-size="11" fill="#3a64a8">↩ Address #2107  [BORN]</text>
+
+  <!-- priceItems -->
+  <line x1="305" y1="320" x2="655" y2="320" stroke="#444" stroke-width="1.2" marker-end="url(#arr-call)"/>
+  <text x="315" y="314" font-size="11" fill="#444">priceItems(cart)</text>
+  <text x="315" y="332" font-size="10" fill="#888">:47   CI #74</text>
+
+  <!-- self-call sumPrices -->
+  <path d="M665,350 C705,350 705,370 665,370" stroke="#444" stroke-width="1.2" fill="none" marker-end="url(#arr-call)"/>
+  <text x="712" y="353" font-size="11" fill="#444">sumPrices(items)</text>
+  <text x="712" y="367" font-size="10" fill="#888">:48 (self)  CI #75</text>
+
+  <!-- self-call computeTax -->
+  <path d="M665,395 C705,395 705,415 665,415" stroke="#444" stroke-width="1.2" fill="none" marker-end="url(#arr-call)"/>
+  <text x="712" y="398" font-size="11" fill="#444">computeTax(subtotal)</text>
+  <text x="712" y="412" font-size="10" fill="#888">:50 (self)  CI #76</text>
+
+  <!-- return priced set -->
+  <line x1="655" y1="445" x2="305" y2="445" stroke="#777" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr-return)"/>
+  <text x="315" y="441" font-size="11" fill="#3a64a8">↩ PricedSet #2110  [BORN]   subtotal 129.90 · tax 12.99</text>
+
+  <!-- save -->
+  <line x1="305" y1="475" x2="835" y2="475" stroke="#444" stroke-width="1.2" marker-end="url(#arr-call)"/>
+  <text x="315" y="469" font-size="11" fill="#444">save(order)</text>
+  <text x="315" y="487" font-size="10" fill="#888">:60   CI #80</text>
+
+  <!-- return OrderConfirmation -->
+  <line x1="835" y1="505" x2="305" y2="505" stroke="#777" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr-return)"/>
+  <text x="315" y="500" font-size="11" fill="#3a64a8">↩ OrderConfirmation #4711  [BORN]</text>
+
+  <!-- return to OrderController -->
+  <line x1="295" y1="535" x2="125" y2="535" stroke="#777" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr-return)"/>
+  <text x="135" y="530" font-size="11" fill="#3a64a8">↩ OrderConfirmation #4711</text>
+
+  <!-- return to client -->
+  <line x1="115" y1="560" x2="50" y2="560" stroke="#777" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr-return)"/>
+  <text x="52" y="555" font-size="11" fill="#3a64a8">↩ 201 Created</text>
+
+  <!-- Legend -->
+  <g font-size="11" fill="#555">
+    <text x="20" y="618">Legend:</text>
+    <line x1="80" y1="614" x2="115" y2="614" stroke="#444" stroke-width="1.2" marker-end="url(#arr-call)"/>
+    <text x="121" y="618">call</text>
+    <line x1="170" y1="614" x2="205" y2="614" stroke="#777" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr-return)"/>
+    <text x="211" y="618">return</text>
+    <rect x="265" y="609" width="10" height="11" fill="#dbe7f5" stroke="#9bb6d8"/>
+    <text x="281" y="618">activation</text>
+    <text x="360" y="618" fill="#3a64a8">[BORN]</text>
+    <text x="410" y="618">= object_id first seen here</text>
+    <text x="630" y="618" fill="#888">─ ─ ─</text>
+    <text x="670" y="618">lifeline</text>
+  </g>
+</svg>

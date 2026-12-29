@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13">
+  <title>Provenance Option A — per-field arrows in the inspection card</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#888"/>
+    </marker>
+  </defs>
+
+  <text x="20" y="22" font-size="14" font-weight="bold" fill="#222">Option A — Per-field provenance arrows in the inspection card</text>
+  <text x="20" y="40" font-size="11" fill="#666">The existing inspection card grows a right-side gutter: arrow + source call + confidence badge per field. No new view.</text>
+
+  <!-- Card -->
+  <rect x="20" y="56" width="360" height="312" rx="6" fill="#fafafa" stroke="#cfcfcf"/>
+  <rect x="20" y="56" width="360" height="34" rx="6" fill="#eef2f7" stroke="#cfcfcf"/>
+  <text x="34" y="78" font-weight="bold" fill="#222">OrderConfirmation</text>
+  <text x="370" y="78" fill="#666" text-anchor="end">#4711</text>
+
+  <!-- field rows -->
+  <g fill="#222">
+    <text x="34"  y="118">customer</text>
+    <text x="160" y="118" fill="#3a64a8">Customer #2103</text>
+
+    <text x="34"  y="154">address</text>
+    <text x="160" y="154" fill="#3a64a8">Address #2107</text>
+
+    <text x="34"  y="190">items</text>
+    <text x="160" y="190" fill="#3a64a8">[3] #2110</text>
+
+    <text x="34"  y="226">subtotal</text>
+    <text x="160" y="226" fill="#444">129.90</text>
+
+    <text x="34"  y="262">tax</text>
+    <text x="160" y="262" fill="#444">12.99</text>
+
+    <text x="34"  y="298">total</text>
+    <text x="160" y="298" fill="#444">142.89</text>
+
+    <text x="34"  y="334">confirmedAt</text>
+    <text x="160" y="334" fill="#444">2026-06-01T10:15</text>
+  </g>
+
+  <g stroke="#eee">
+    <line x1="20" y1="132" x2="380" y2="132"/>
+    <line x1="20" y1="168" x2="380" y2="168"/>
+    <line x1="20" y1="204" x2="380" y2="204"/>
+    <line x1="20" y1="240" x2="380" y2="240"/>
+    <line x1="20" y1="276" x2="380" y2="276"/>
+    <line x1="20" y1="312" x2="380" y2="312"/>
+  </g>
+
+  <!-- arrows out to the right of the card -->
+  <g stroke="#888" stroke-width="1.2" fill="none">
+    <line x1="380" y1="118" x2="440" y2="118" marker-end="url(#arr)"/>
+    <line x1="380" y1="154" x2="440" y2="154" marker-end="url(#arr)"/>
+    <line x1="380" y1="190" x2="440" y2="190" marker-end="url(#arr)"/>
+    <line x1="380" y1="226" x2="440" y2="226" marker-end="url(#arr)"/>
+    <line x1="380" y1="262" x2="440" y2="262" marker-end="url(#arr)"/>
+    <line x1="380" y1="298" x2="440" y2="298" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+    <line x1="380" y1="334" x2="440" y2="334" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  </g>
+
+  <!-- source labels -->
+  <g fill="#333" font-size="12">
+    <text x="450" y="118">loadCustomer(custId)  :42</text>
+    <text x="450" y="154">loadAddress(custId)   :43</text>
+    <text x="450" y="190">priceItems(cart)      :47</text>
+    <text x="450" y="226">sumPrices(items)      :48</text>
+    <text x="450" y="262">computeTax(subtotal)  :50</text>
+    <text x="450" y="298">subtotal + tax        :51</text>
+    <text x="450" y="334">Clock.now()           :52</text>
+  </g>
+
+  <!-- confidence badges -->
+  <g font-size="10" font-weight="bold">
+    <rect x="690" y="107" width="28" height="14" rx="3" fill="#2e7d32"/><text x="704" y="117" fill="#fff" text-anchor="middle">ID</text>
+    <rect x="690" y="143" width="28" height="14" rx="3" fill="#2e7d32"/><text x="704" y="153" fill="#fff" text-anchor="middle">ID</text>
+    <rect x="690" y="179" width="28" height="14" rx="3" fill="#2e7d32"/><text x="704" y="189" fill="#fff" text-anchor="middle">ID</text>
+    <rect x="685" y="215" width="38" height="14" rx="3" fill="#9c8413"/><text x="704" y="225" fill="#fff" text-anchor="middle">LEAF</text>
+    <rect x="685" y="251" width="38" height="14" rx="3" fill="#9c8413"/><text x="704" y="261" fill="#fff" text-anchor="middle">LEAF</text>
+    <rect x="685" y="287" width="38" height="14" rx="3" fill="#7a5fa3"/><text x="704" y="297" fill="#fff" text-anchor="middle">CALC</text>
+    <rect x="687" y="323" width="34" height="14" rx="3" fill="#777"/><text x="704" y="333" fill="#fff" text-anchor="middle">SRC</text>
+  </g>
+
+  <!-- legend -->
+  <g font-size="11" fill="#555">
+    <text x="20" y="402">Legend:</text>
+    <rect x="78"  y="392" width="22" height="11" rx="2" fill="#2e7d32"/><text x="106" y="402">identity</text>
+    <rect x="168" y="392" width="22" height="11" rx="2" fill="#3a64a8"/><text x="196" y="402">hash-equal copy</text>
+    <rect x="300" y="392" width="22" height="11" rx="2" fill="#9c8413"/><text x="328" y="402">primitive leaf</text>
+    <rect x="420" y="392" width="22" height="11" rx="2" fill="#7a5fa3"/><text x="448" y="402">computed locally</text>
+    <rect x="540" y="392" width="22" height="11" rx="2" fill="#777"/><text x="568" y="402">untraced source</text>
+  </g>
+</svg>

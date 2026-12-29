@@ -1,0 +1,250 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 900" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="12">
+  <title>Data river — where values enter, change, merge and stop</title>
+  <desc>Object identities drawn as braided river channels across one request: springs, confluences, rapids, distributaries, absorption, evaporation and mouths.</desc>
+
+  <defs>
+    <!-- a stream that is computed inside, then dies unread -->
+    <linearGradient id="evap" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0"    stop-color="#6ee7b7" stop-opacity="0.34"/>
+      <stop offset="0.45" stop-color="#f87171" stop-opacity="0.30"/>
+      <stop offset="1"    stop-color="#f87171" stop-opacity="0.00"/>
+    </linearGradient>
+    <!-- outside-origin content blended with computed content -->
+    <linearGradient id="mixed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#60a5fa" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#6ee7b7" stop-opacity="0.20"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1300" height="900" fill="#1b202a"/>
+
+  <!-- ============ header ============ -->
+  <text x="20" y="28" font-size="15" font-weight="bold" fill="#e5e7eb">Data river — where values enter, change, merge and stop</text>
+  <text x="20" y="48" font-size="11" fill="#9ca3af">Each ribbon = one object identity (object_id). Width &#8733; payload bytes. Flow left&#8594;right by agent sequence. Same request as the other four brainstorms.</text>
+  <text x="20" y="66" font-size="11" fill="#6b7280">Request: POST /orders · RI #req-7f3a · session #sess-04 · colour reuses the payload-kind palette: AR blue = came in, RE green = computed here, AX amber = changed, TI purple = the call</text>
+
+  <!-- ============ sequence axis ============ -->
+  <line x1="200" y1="96" x2="1100" y2="96" stroke="#3f4756"/>
+  <g font-size="10" fill="#6b7280">
+    <text x="200"  y="88" text-anchor="middle">SQ 100</text>
+    <text x="350"  y="88" text-anchor="middle">125</text>
+    <text x="500"  y="88" text-anchor="middle">150</text>
+    <text x="650"  y="88" text-anchor="middle">175</text>
+    <text x="800"  y="88" text-anchor="middle">200</text>
+    <text x="950"  y="88" text-anchor="middle">225</text>
+    <text x="1100" y="88" text-anchor="middle">250</text>
+  </g>
+  <g stroke="#3f4756">
+    <line x1="200"  y1="94" x2="200"  y2="98"/>
+    <line x1="350"  y1="94" x2="350"  y2="98"/>
+    <line x1="500"  y1="94" x2="500"  y2="98"/>
+    <line x1="650"  y1="94" x2="650"  y2="98"/>
+    <line x1="800"  y1="94" x2="800"  y2="98"/>
+    <line x1="950"  y1="94" x2="950"  y2="98"/>
+    <line x1="1100" y1="94" x2="1100" y2="98"/>
+  </g>
+  <g stroke="#262c37">
+    <line x1="350"  y1="108" x2="350"  y2="624"/>
+    <line x1="500"  y1="108" x2="500"  y2="624"/>
+    <line x1="650"  y1="108" x2="650"  y2="624"/>
+    <line x1="800"  y1="108" x2="800"  y2="624"/>
+    <line x1="950"  y1="108" x2="950"  y2="624"/>
+  </g>
+
+  <!-- ============ lane keys ============ -->
+  <g font-size="12">
+    <text x="20" y="176" fill="#93c5fd">CartDTO</text>           <text x="186" y="176" fill="#6b7280" text-anchor="end">#2050</text>
+    <text x="20" y="248" fill="#93c5fd">Customer</text>          <text x="186" y="248" fill="#6b7280" text-anchor="end">#2103</text>
+    <text x="20" y="296" fill="#f87171">LoyaltyPoints</text>     <text x="186" y="296" fill="#f87171" text-anchor="end">#2118</text>
+    <text x="20" y="348" fill="#93c5fd">Address</text>           <text x="186" y="348" fill="#6b7280" text-anchor="end">#2107</text>
+    <text x="20" y="420" fill="#6ee7b7">PricedSet</text>         <text x="186" y="420" fill="#6b7280" text-anchor="end">#2110</text>
+    <text x="20" y="480" fill="#6ee7b7">TaxBreakdown</text>      <text x="186" y="480" fill="#6b7280" text-anchor="end">#2115</text>
+    <text x="20" y="549" fill="#c4b5fd">OrderConfirmation</text> <text x="186" y="549" fill="#6b7280" text-anchor="end">#4711</text>
+  </g>
+
+  <!-- ============ CHANNELS ============ -->
+
+  <!-- CartDTO #2050 : arrives from outside, absorbed at the assembly gate -->
+  <path d="M 224,172 L 246,165 L 920,165 L 926,169 L 926,175 L 920,179 L 246,179 Z"
+        fill="#60a5fa" fill-opacity="0.16" stroke="#60a5fa" stroke-opacity="0.85"/>
+
+  <!-- Customer #2103 : DB origin, widens after the attachAddress rapids -->
+  <path d="M 344,244 L 366,235 L 812,235 L 818,233 L 926,233 L 926,255 L 818,255 L 812,253 L 366,253 Z"
+        fill="#60a5fa" fill-opacity="0.16" stroke="#60a5fa" stroke-opacity="0.85"/>
+
+  <!-- Address #2107 : DB origin, tapped by attachAddress, absorbed at the gate -->
+  <path d="M 404,344 L 424,339 L 920,339 L 926,341 L 926,347 L 920,349 L 424,349 Z"
+        fill="#60a5fa" fill-opacity="0.16" stroke="#60a5fa" stroke-opacity="0.85"/>
+
+  <!-- Address content copied into Customer at attachAddress :87 -->
+  <path d="M 806,339 C 812,339 812,258 818,258 C 812,258 812,349 806,349 Z"
+        fill="#fbbf24" fill-opacity="0.22" stroke="#fbbf24" stroke-opacity="0.7"/>
+
+  <!-- PricedSet #2110 : born at the priceItems confluence -->
+  <path d="M 636,258 C 662,258 662,410 688,410 L 688,422 C 662,422 662,266 636,266 Z"
+        fill="#6ee7b7" fill-opacity="0.15" stroke="#6ee7b7" stroke-opacity="0.85"/>
+  <path d="M 688,410 L 692,408 L 844,408 L 848,405 L 926,405 L 926,427 L 848,427 L 844,424 L 692,424 L 688,422 Z"
+        fill="#6ee7b7" fill-opacity="0.15" stroke="#6ee7b7" stroke-opacity="0.85"/>
+
+  <!-- TaxBreakdown #2115 : distributary off PricedSet that rejoins it at applyTax -->
+  <path d="M 740,421 C 758,421 758,472 776,472 L 776,480 C 758,480 758,427 740,427 Z"
+        fill="#6ee7b7" fill-opacity="0.15" stroke="#6ee7b7" stroke-opacity="0.85"/>
+  <path d="M 776,472 L 830,472 L 830,480 L 776,480 Z"
+        fill="#6ee7b7" fill-opacity="0.15" stroke="#6ee7b7" stroke-opacity="0.85"/>
+  <path d="M 830,472 C 840,472 842,424 848,424 C 842,424 840,480 830,480 Z"
+        fill="#6ee7b7" fill-opacity="0.15" stroke="#6ee7b7" stroke-opacity="0.85"/>
+
+  <!-- LoyaltyPoints #2118 : distributary off Customer that EVAPORATES, never read -->
+  <path d="M 776,250 C 794,250 794,288 812,288 L 812,296 C 794,296 794,256 776,256 Z"
+        fill="#6ee7b7" fill-opacity="0.15" stroke="#6ee7b7" stroke-opacity="0.85"/>
+  <path d="M 812,288 L 848,289 L 866,291.4 L 866,292.6 L 848,295 L 812,296 Z"
+        fill="url(#evap)" stroke="#f87171" stroke-opacity="0.75" stroke-width="0.9" stroke-dasharray="3 2.5"/>
+
+  <!-- Clock.now() :52 — untraced scalar source feeding the assembly gate -->
+  <path d="M 902,125 C 916,125 916,159 930,159 L 930,165 C 916,165 916,131 902,131 Z"
+        fill="#6b7280" fill-opacity="0.28" stroke="#6b7280"/>
+
+  <!-- OrderConfirmation #4711 : born at the assembly gate, mixed provenance -->
+  <path d="M 932,423 C 964,423 964,532 996,532 L 996,558 C 964,558 964,433 932,433 Z"
+        fill="url(#mixed)" stroke="#c4b5fd" stroke-opacity="0.8"/>
+  <path d="M 996,532 L 1104,532 L 1104,558 L 996,558 Z"
+        fill="url(#mixed)" stroke="#c4b5fd" stroke-opacity="0.8"/>
+  <path d="M 1016,526 C 1060,526 1060,462 1104,462 L 1104,480 C 1060,480 1060,538 1016,538 Z"
+        fill="url(#mixed)" stroke="#c4b5fd" stroke-opacity="0.8"/>
+
+  <!-- flow-direction chevrons -->
+  <g stroke="#e5e7eb" stroke-width="1.3" fill="none" opacity="0.3">
+    <path d="M 346,167 L 352,172 L 346,177"/>
+    <path d="M 470,167 L 476,172 L 470,177"/>
+    <path d="M 570,167 L 576,172 L 570,177"/>
+    <path d="M 450,237 L 457,244 L 450,251"/>
+    <path d="M 560,237 L 567,244 L 560,251"/>
+    <path d="M 690,235 L 698,244 L 690,253"/>
+    <path d="M 712,410 L 718,416 L 712,422"/>
+    <path d="M 790,410 L 796,416 L 790,422"/>
+    <path d="M 886,408 L 894,416 L 886,424"/>
+    <path d="M 1040,535 L 1049,545 L 1040,555"/>
+    <path d="M 1076,535 L 1085,545 L 1076,555"/>
+  </g>
+
+  <!-- ============ SPRINGS — where flow starts ============ -->
+  <g>
+    <circle cx="224" cy="172" r="9" fill="none" stroke="#60a5fa" stroke-opacity="0.45"/>
+    <circle cx="224" cy="172" r="4" fill="#60a5fa"/>
+    <text x="212" y="150" font-size="10" fill="#93c5fd">HTTP body · request entry</text>
+
+    <circle cx="344" cy="244" r="9" fill="none" stroke="#60a5fa" stroke-opacity="0.45"/>
+    <circle cx="344" cy="244" r="4" fill="#60a5fa"/>
+    <text x="332" y="220" font-size="10" fill="#93c5fd">DB row · loadCustomer :42</text>
+
+    <circle cx="404" cy="344" r="9" fill="none" stroke="#60a5fa" stroke-opacity="0.45"/>
+    <circle cx="404" cy="344" r="4" fill="#60a5fa"/>
+    <text x="392" y="322" font-size="10" fill="#93c5fd">DB row · loadAddress :43</text>
+
+    <circle cx="896" cy="128" r="8" fill="none" stroke="#6b7280" stroke-opacity="0.6"/>
+    <circle cx="896" cy="128" r="3.5" fill="#6b7280"/>
+    <text x="884" y="112" font-size="10" fill="#6b7280" text-anchor="middle">Clock.now() :52</text>
+    <text x="884" y="122" font-size="9"  fill="#4b5563" text-anchor="middle">untraced source</text>
+  </g>
+
+  <!-- ============ CONFLUENCE GATES ============ -->
+  <rect x="628" y="160" width="8" height="98" rx="4" fill="#c4b5fd"/>
+  <text x="632" y="150" font-size="10" font-weight="bold" fill="#c4b5fd" text-anchor="middle">priceItems(cart) :47</text>
+  <text x="632" y="139" font-size="9"  fill="#7c7494" text-anchor="middle">CONFLUENCE · 2 in &#8594; 1 born</text>
+
+  <rect x="928" y="158" width="8" height="276" rx="4" fill="#c4b5fd"/>
+  <text x="944" y="150" font-size="10" font-weight="bold" fill="#c4b5fd">buildOrderConfirmation(cart, custId) :40</text>
+  <text x="944" y="139" font-size="9"  fill="#7c7494">CONFLUENCE · 4 streams + 1 untraced &#8594; 1 born</text>
+
+  <!-- ============ RAPIDS + DISTRIBUTARY NODES ============ -->
+  <polygon points="692,409 699,416 692,423 685,416" fill="#fbbf24" stroke="#1b202a" stroke-width="0.6"/>
+  <text x="692" y="446" font-size="10" fill="#fcd34d" text-anchor="middle">applyDiscount :49</text>
+
+  <circle cx="740" cy="416" r="4.5" fill="#1b202a" stroke="#6ee7b7" stroke-width="1.8"/>
+  <text x="742" y="398" font-size="10" fill="#6ee7b7" text-anchor="middle">computeTax :50</text>
+
+  <circle cx="776" cy="244" r="4.5" fill="#1b202a" stroke="#6ee7b7" stroke-width="1.8"/>
+  <text x="738" y="226" font-size="10" fill="#6ee7b7" text-anchor="middle">computeLoyalty :53</text>
+
+  <!-- the anomaly: identity unchanged, content rewritten -->
+  <circle cx="818" cy="244" r="13" fill="none" stroke="#fbbf24" stroke-width="1" stroke-opacity="0.65"/>
+  <polygon points="818,234 828,244 818,254 808,244" fill="#fbbf24" stroke="#1b202a" stroke-width="0.6"/>
+  <line x1="846" y1="231" x2="828" y2="238" stroke="#fbbf24" stroke-opacity="0.5" stroke-width="0.8"/>
+  <text x="862" y="226" font-size="10" font-weight="bold" fill="#fbbf24" text-anchor="middle">&#9888; attachAddress :87</text>
+
+  <polygon points="848,409 855,416 848,423 841,416" fill="#fbbf24" stroke="#1b202a" stroke-width="0.6"/>
+  <text x="854" y="398" font-size="10" fill="#fcd34d" text-anchor="middle">applyTax :51</text>
+
+  <!-- ============ EVAPORATION — a termination point ============ -->
+  <circle cx="870" cy="292" r="4.5" fill="#1b202a" stroke="#f87171" stroke-width="1.5"/>
+  <line x1="867.2" y1="289.2" x2="872.8" y2="294.8" stroke="#f87171" stroke-width="1.2"/>
+  <line x1="872.8" y1="289.2" x2="867.2" y2="294.8" stroke="#f87171" stroke-width="1.2"/>
+  <line x1="802" y1="314" x2="860" y2="297" stroke="#f87171" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="2 2"/>
+  <text x="798" y="318" font-size="10" font-weight="bold" fill="#f87171" text-anchor="end">&#9888; never read again</text>
+
+  <!-- ============ MOUTHS — where flow leaves ============ -->
+  <text x="1110" y="444" font-size="9" fill="#6b7280">MOUTHS — data leaves the process</text>
+  <rect x="1110" y="452" width="175" height="38" rx="4" fill="#232934" stroke="#3f4756"/>
+  <text x="1120" y="470" font-size="11" font-weight="bold" fill="#c4b5fd">DB INSERT orders</text>
+  <text x="1120" y="483" font-size="10" fill="#6b7280">orderRepo.save(conf) :55</text>
+
+  <rect x="1110" y="526" width="175" height="38" rx="4" fill="#232934" stroke="#3f4756"/>
+  <text x="1120" y="544" font-size="11" font-weight="bold" fill="#c4b5fd">HTTP 201 Created</text>
+  <text x="1120" y="557" font-size="10" fill="#6b7280">response body · 1.8 KB</text>
+
+  <!-- ============ ANOMALY CALLOUT ============ -->
+  <rect x="20" y="646" width="1260" height="78" rx="5" fill="#fbbf24" fill-opacity="0.07" stroke="#fbbf24" stroke-opacity="0.45"/>
+  <text x="34" y="667" font-size="11" font-weight="bold" fill="#fbbf24">&#9888; two termination anomalies in this request — both are queries, not guesses</text>
+  <text x="34" y="685" font-size="11" fill="#fcd34d">1 · Customer #2103 — root_hash changed inside attachAddress(addr) :87. Identity unchanged, content rewritten by a method that reads like an attacher, not a mutator.</text>
+  <text x="34" y="701" font-size="11" fill="#fca5a5">2 · LoyaltyPoints #2118 — born in computeLoyalty(customer) :53 at SQ 196, then absent from every later AR / TI / RE payload. Dead water: computed, paid for, never read.</text>
+  <text x="34" y="716" font-size="10" fill="#9ca3af">(1) = a root_hash delta on one object_id across AR&#8594;AX.   (2) = an object_id occurring in exactly one row of payloads.object_ids.</text>
+
+  <!-- ============ LEGEND ============ -->
+  <text x="20" y="754" font-size="11" font-weight="bold" fill="#e5e7eb">Reading the river</text>
+
+  <g font-size="10" fill="#9ca3af">
+    <!-- row 1 -->
+    <circle cx="100" cy="774" r="8" fill="none" stroke="#60a5fa" stroke-opacity="0.45"/>
+    <circle cx="100" cy="774" r="4" fill="#60a5fa"/>
+    <text x="114" y="778">spring — object_id first appears</text>
+
+    <rect x="338" y="762" width="6" height="24" rx="3" fill="#c4b5fd"/>
+    <text x="354" y="778">confluence — one call reads &#8805;2 streams</text>
+
+    <polygon points="610,767 617,774 610,781 603,774" fill="#fbbf24" stroke="#1b202a" stroke-width="0.6"/>
+    <text x="622" y="778">rapids — root_hash changed, id same</text>
+
+    <path d="M 862,770 C 872,770 872,780 882,780 L 882,785 C 872,785 872,775 862,775 Z" fill="#6ee7b7" fill-opacity="0.15" stroke="#6ee7b7" stroke-opacity="0.85"/>
+    <text x="892" y="778">distributary — new object_id born</text>
+
+    <!-- row 2 -->
+    <path d="M 92,800 L 110,804 L 92,808 Z" fill="#60a5fa" fill-opacity="0.16" stroke="#60a5fa" stroke-opacity="0.85"/>
+    <text x="118" y="808">absorption — consumed into another</text>
+
+    <path d="M 340,800 L 360,802 L 360,806 L 340,808 Z" fill="url(#evap)" stroke="#f87171" stroke-opacity="0.75" stroke-width="0.9" stroke-dasharray="3 2.5"/>
+    <circle cx="366" cy="804" r="3.5" fill="#1b202a" stroke="#f87171" stroke-width="1.3"/>
+    <text x="378" y="808">evaporation — last touch, never read</text>
+
+    <rect x="616" y="796" width="16" height="16" rx="2" fill="#232934" stroke="#3f4756"/>
+    <text x="640" y="808">mouth — leaves the process</text>
+
+    <text x="820" y="808">ribbon width &#8733; payloads.payload_size</text>
+
+    <!-- row 3 -->
+    <text x="20" y="840" font-weight="bold" fill="#9ca3af">Ribbon colour</text>
+    <rect x="110" y="832" width="16" height="10" fill="#60a5fa" fill-opacity="0.16" stroke="#60a5fa" stroke-opacity="0.85"/>
+    <text x="132" y="840">content from outside the process (HTTP body, DB row)</text>
+
+    <rect x="450" y="832" width="16" height="10" fill="#6ee7b7" fill-opacity="0.15" stroke="#6ee7b7" stroke-opacity="0.85"/>
+    <text x="472" y="840">computed inside traced code</text>
+
+    <rect x="650" y="832" width="16" height="10" fill="#6b7280" fill-opacity="0.28" stroke="#6b7280"/>
+    <text x="672" y="840">untraced source (clock, config, env)</text>
+
+    <rect x="890" y="832" width="16" height="10" fill="url(#mixed)" stroke="#c4b5fd" stroke-opacity="0.8"/>
+    <text x="912" y="840">mixed provenance</text>
+  </g>
+
+  <text x="20" y="870" font-size="10" fill="#6b7280">Horizontal axis is calls.seq — the per-agent-run monotonic ordinal, gap-free, which disambiguates sub-millisecond ts_in ties. Vertical position carries no meaning: lanes are packed to minimise crossings.</text>
+  <text x="20" y="886" font-size="10" fill="#6b7280">A channel that reaches no mouth and no confluence is dead data. A mouth with no upstream spring is data invented inside the process. Both are visible without opening a single payload.</text>
+</svg>
