@@ -221,6 +221,30 @@ this spec; producers MUST NOT emit a normal CBOR envelope whose
 user-field name collides with either. (The `__meta__` reservation
 in §8 likewise applies.)
 
+## 5c. Unreadable marker
+
+If a value cannot be encoded (for example, a getter throws), the
+producer MUST still emit the record and SHOULD replace the value with:
+
+```
+{
+  "__unreadable": true,
+  "reason":       <string>    // exception class name
+}
+```
+
+Like the truncation marker it uses string keys, and both keys are
+reserved. The reference agent encodes the marker as an ordinary map, so
+it carries the marker map's own envelope, not that of the lost value. A
+consumer MUST NOT treat two unreadable values as equal.
+
+## 5d. Dates and optional values
+
+Immutable date and time values (`java.time` in Java) are encoded as their
+ISO-8601 text without an envelope. An optional value keeps its envelope;
+its content is under `"value"`, which is absent when it is empty. An object
+without any field is an envelope with an empty map.
+
 ## 6. Argument lists (ARGUMENTS, ARGUMENTS_EXIT)
 
 The reference Java agent passes the argument array to its CBOR

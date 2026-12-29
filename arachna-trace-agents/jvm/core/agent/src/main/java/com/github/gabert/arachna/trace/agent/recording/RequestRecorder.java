@@ -49,7 +49,7 @@ import java.util.stream.Stream;
  * as tests.</p>
  */
 public class RequestRecorder {
-    private static final StackWalker STACK_WALKER = StackWalker.getInstance();
+    private static final StackWalker STACK_WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private static final byte[] EMPTY_BYTES = new byte[0];
 
     /**
@@ -155,13 +155,12 @@ public class RequestRecorder {
             ThreadStringCache strings = STRING_CACHE.get();
             byte[] threadNameBytes = strings.threadName(Thread.currentThread().getName());
             long timestamp = System.currentTimeMillis();
-            // Stack at this point: [recordEntry, target_method, caller_of_target, ...]
-            // ByteBuddy inlines onEnter into target_method's bytecode, so the call
-            // to recordEntry lives there at runtime. skip(2) walks past both frames
-            // and lands on the actual caller of the traced method.
+            // Byte Buddy inlines onEnter into the traced method. After the recorder
+            // frames, skip exactly that method, even if its caller is recursive.
             int callerLine = emitCl
                     ? STACK_WALKER
-                            .walk(s -> s.skip(2).findFirst())
+                            .walk(s -> s.dropWhile(frame -> frame.getDeclaringClass() == RequestRecorder.class)
+                                    .skip(1).findFirst())
                             .map(StackWalker.StackFrame::getLineNumber)
                             .orElse(0)
                     : 0;

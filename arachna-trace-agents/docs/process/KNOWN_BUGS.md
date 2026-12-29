@@ -33,6 +33,10 @@ For *open* items and what to do about them, see `ROADMAP.md`.
 | B-05 | Medium   | OPEN     | Correctness | JVM crash mid-method leaves orphan UUID on `CALL_STACK` |
 | B-06 | Medium   | OPEN     | Correctness | Failed entry on request's originating root → spurious root |
 | B-07 | High     | FIXED    | Correctness | Recorder reentrancy via value serialization → StackOverflowError |
+| B-08 | Medium   | FIXED    | Correctness | Caller line points inside the traced method |
+| B-10 | High     | FIXED    | Correctness | Dates and `Optional` recorded as a reference ID, not a value |
+| B-11 | High     | FIXED    | Correctness | One unencodable value drops the whole call |
+| B-12 | Medium   | FIXED    | Correctness | Decimals rounded to `double` while hashing |
 | L-01 | Medium   | FIXED    | Leak        | `RecordParser.openCalls` map — never evicts |
 | L-02 | Medium   | FIXED    | Leak        | `ClickHouseSink.openRequests` map — never evicts |
 | L-03 | Medium   | FIXED    | Leak        | `ClickHouseSink.seenSessions` set — grows monotonically |
@@ -55,6 +59,54 @@ For *open* items and what to do about them, see `ROADMAP.md`.
 ---
 
 ## Bugs
+
+### B-12 — Decimals rounded to `double` while hashing
+
+**Status:** FIXED in `Hasher`.
+
+Payload JSON was parsed into doubles, so two 17-digit amounts one cent
+apart got the same hash and `35.00` was stored as `35.0`. Numbers now stay
+exact decimals. Recordings with decimals made before this fix cannot be
+compared with newer ones. Test: `ValueFidelityTest`.
+
+---
+
+### B-11 — One unencodable value drops the whole call
+
+**Status:** FIXED in `EnvelopeSerializerProvider` and `ValueEncoder`.
+
+An object without fields (a stateless service) made the encoder throw, and
+the call was missing from the recording. With `expand_this=true` this hit
+every stateless service class. Such objects now get an empty envelope. Any
+other encoding failure is recorded as an `__unreadable` marker.
+Remaining limit: one unreadable argument hides the other arguments of that
+call. Tests: `ValueFidelityTest`, `ValueEncoderTest`.
+
+---
+
+### B-10 — Dates and `Optional` recorded as a reference ID, not a value
+
+**Status:** FIXED in `EnvelopeModifier`.
+
+Without an add-on module Jackson returns a placeholder serializer for
+`java.time` and `Optional`. The envelope resolved the same object twice and
+wrote a back-reference to itself. A changed date could look unchanged, and
+an unchanged date could look different. Affected recordings must be made
+again. Test: `ValueFidelityTest`.
+
+---
+
+### B-08 — Caller line points inside the traced method
+
+**Status** FIXED in `RequestRecorder.doRecordEntry`.
+
+The reentrancy guard added a recorder frame. Skipping two frames then
+returned the traced method's own line for every call site. The walker
+now skips all leading `RequestRecorder` frames and one traced frame.
+`ExecutorPropagationIT.callerLine_capturesActualCallerNotTargetBody`
+checks two calls from different lines.
+
+---
 
 ### B-01 — `recordExit` null-pop emits wrong-id ME
 

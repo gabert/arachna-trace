@@ -107,7 +107,8 @@ these fields must live on a separately-injected bootstrap class.
    AR/AX keys, void-ness — resolved once per method); read thread name
    (UTF-8 bytes cached per thread); read **epoch-millisecond**
    timestamp (`System.currentTimeMillis()`); walk caller-frame line
-   number via `StackWalker` — only when `CL` is in `emit_tags`.
+   number via `StackWalker` only when `CL` is in `emit_tags`. The walk skips
+   the recorder frames and the traced method to reach the call site.
 3. Resolve session ID via the active `SessionIdResolver` (UTF-8 bytes
    cached per thread).
 4. `state().beginRequest()` — increments depth and assigns a

@@ -16,6 +16,10 @@ import java.util.Map;
  * This shape is part of the wire contract with the Python formatter. Do not
  * change keys or types without updating
  * {@code arachna-trace-formater/arachna-trace/agent_dump_processor.py}.</p>
+ *
+ * <p>An unreadable value (a getter that throws, for example) becomes
+ * {@code {"__unreadable": true, "reason": "<exception class>"}}, so the call itself
+ * is still recorded. See spec/CBOR-ENVELOPE.md section 5c.</p>
  */
 public final class ValueEncoder {
     private final int maxValueSize;
@@ -25,7 +29,13 @@ public final class ValueEncoder {
     }
 
     public byte[] encode(Object value) throws IOException {
-        byte[] encoded = Codec.encode(value);
+        byte[] encoded;
+        try {
+            encoded = Codec.encode(value);
+        } catch (IOException | RuntimeException | StackOverflowError e) {
+            // Losing one value must not lose the whole call.
+            return Codec.encode(Map.of("__unreadable", true, "reason", e.getClass().getName()));
+        }
         if (maxValueSize > 0 && encoded.length > maxValueSize) {
             return Codec.encode(truncationMarker(encoded.length));
         }

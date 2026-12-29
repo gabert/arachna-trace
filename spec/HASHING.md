@@ -134,14 +134,13 @@ The bytes Jackson actually emits, pinned for porters:
    U+001F). Forward-slash NOT escaped. Non-ASCII characters
    emitted as raw UTF-8 bytes (NOT `\uXXXX`-escaped).
 5. **Integers** as decimal, no leading zero, no `+` sign.
-6. **Doubles** formatted via Java `Double.toString()` — i.e.
-   shortest decimal round-trippable to the same IEEE-754 double,
-   with a few Java-specific quirks: always at least one digit
-   after the decimal point (`1.0`, not `1`), scientific notation
-   outside `1.0E-3 .. 1.0E7` (`1.0E-4` rather than `0.0001`).
-   This is **not** the same as ECMAScript `Number.prototype.toString`,
-   so a JavaScript or Python implementation must explicitly mirror
-   Java's behavior to produce identical hashes.
+6. **Non-integer numbers** are read as exact decimals and written via
+   Java `BigDecimal.toString()`. No digit is lost and trailing zeros
+   count: `35.00` and `35.0` hash differently. A captured `double`
+   first becomes text via `Double.toString()` (`1.0`, `1.0E-4`), then
+   follows the same rule (`1.0`, `0.00010`). An implementation that
+   parses these numbers as IEEE-754 doubles will produce different
+   hashes and can miss a change in a large amount.
 7. **Booleans** as `true` / `false`. **Null** as `null`.
 8. **NaN / ±Infinity**: Jackson errors on these by default.
    Producers SHOULD NOT capture non-finite floats; if they do,

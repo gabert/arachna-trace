@@ -2,7 +2,10 @@ package com.github.gabert.arachna.trace.codec.envelope;
 
 import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.JavaType;
+import java.util.Optional;
 import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.ser.impl.UnsupportedTypeSerializer;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.fasterxml.jackson.databind.SerializationConfig;
 import com.fasterxml.jackson.databind.ser.BeanSerializerModifier;
 import com.fasterxml.jackson.databind.type.ArrayType;
@@ -34,6 +37,12 @@ final class EnvelopeModifier extends BeanSerializerModifier {
    public JsonSerializer<?> modifySerializer(SerializationConfig config,
                                              BeanDescription beanDesc,
                                              JsonSerializer<?> serializer) {
+      if (beanDesc.getBeanClass() == Optional.class)
+         return new EnvelopeSerializer(new OptionalSerializer());
+      // Types Jackson refuses without an add-on module (java.time, OptionalInt,
+      // Joda). They are immutable values, so record their text form.
+      if (serializer instanceof UnsupportedTypeSerializer)
+         return ToStringSerializer.instance;
       return maybeWrap(beanDesc.getType(), serializer);
    }
 

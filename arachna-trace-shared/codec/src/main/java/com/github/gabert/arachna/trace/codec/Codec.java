@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
 import com.github.gabert.arachna.trace.codec.envelope.EnvelopeModule;
+import com.github.gabert.arachna.trace.codec.envelope.EnvelopeSerializerProvider;
 import com.github.gabert.arachna.trace.codec.envelope.FieldIds;
 
 public final class Codec {
@@ -24,6 +25,8 @@ public final class Codec {
    static {
       CBOR_ENCODER = new ObjectMapper(new CBORFactory());
       CBOR_ENCODER.setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+      CBOR_ENCODER.setSerializerProvider(new EnvelopeSerializerProvider());
+      CBOR_ENCODER.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
       CBOR_ENCODER.registerModule(new EnvelopeModule());
 
       CBOR_DECODER = new ObjectMapper(new CBORFactory());
