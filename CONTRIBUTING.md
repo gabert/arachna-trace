@@ -41,12 +41,11 @@ language" below.
 ### Part 2 — Infrastructure (everything downstream of the agent)
 
 The collector (Netty HTTP intake), Kafka transport, processor
-(render + Merkle-hash + ClickHouse insert), read-only query API, and
-the Vue UI are **language-agnostic**. They consume the wire format,
+(render + Merkle-hash + ClickHouse insert) are **language-agnostic**. They consume the wire format,
 not Java types. A conformant agent in any language plugs into this
 layer without any change to it.
 
-The infrastructure is implemented in Java + TypeScript today, but
+The infrastructure is implemented in Java today, but
 that is an implementation detail of *this* infrastructure — not a
 constraint of the project. Alternative infrastructures (a local
 single-binary viewer, an embedded DuckDB-backed server, a different
@@ -126,20 +125,16 @@ suggests?"*). Where the line falls between deterministic
 heuristics and LLM judgment is itself a research direction —
 contributions that propose an experiment here are welcome.
 
-**UI for hypothesis-driven debugging.** Not a log viewer with
-filters bolted on. The operator arrives with *"X is broken"* and
-the tool's job is to propose candidates, let them follow one,
-refute or confirm, and pivot. Surfacing heuristic findings
-prominently, making cross-request / cross-thread / cross-session
-navigation feel like one motion, and treating identity and value
-lineage as first-class are the direction. The UI should compress
-the gap between *"I have a suspicion"* and *"I can see the
-evidence."*
+**Runtime evidence next to a code review.** A reviewer sees the code
+change and, for the same scenario and input, what changed when the
+program ran. See [arachna-trace-review](arachna-trace-review/README.md).
+The direction is a page that stays simple, with results that are easy
+to see and understand.
 
 The thread running through all three is that this is a tool for
 *finding software problems*, not for measuring software. That
 framing drives what agents capture, what heuristics get
-prioritised, and how the UI presents.
+prioritised, and how results are presented.
 
 ## Adjacent objectives — auditing and AI observability
 
@@ -177,8 +172,7 @@ treat traces as the evidence layer that makes AI-augmented
 software trustworthy.
 
 These two adjacent objectives and the debugging direction share
-one substrate: the agent, the wire format, the heuristics, and
-the UI. A contribution that strengthens the substrate usually
+one substrate: the agent, the wire format, and the heuristics. A contribution that strengthens the substrate usually
 moves all three forward at once.
 
 ## Where contribution is needed
@@ -205,7 +199,7 @@ shouldn't just port the existing signal set; it should reach for
 what its runtime makes naturally visible. Architecturally clean
 — the contract is fully specified and conformance is verifiable
 by pointing the new agent at the existing collector and reading
-the resulting UI. [`spec/PORTING-GUIDE.md`](spec/PORTING-GUIDE.md)
+the stored calls. [`spec/PORTING-GUIDE.md`](spec/PORTING-GUIDE.md)
 is the checklist; the JVM agent is the reference implementation.
 
 ### SPI implementations for unsupported frameworks
@@ -229,9 +223,8 @@ The captured trace is a structured artefact — a queryable graph
 of calls, values, identities, and mutations. Analyses sit on top:
 deterministic heuristics turn raw signals into hypotheses; LLM
 inspection asks intent-level questions of the trace; hybrids are
-likely the most interesting territory. The shape of "an analysis
-as a feature" is established (the shipped value-origin tracer is
-a worked example); the catalog of useful analyses is wide open.
+likely the most interesting territory. The catalog of useful
+analyses is wide open.
 
 ### Local / IDE-plugin viewer for `.dft` files
 
@@ -239,29 +232,18 @@ A way to read `.dft` files (the agent's local file output, already
 fully rendered and Merkle-hashed) directly from an IDE — typically
 an IntelliJ plugin — so a developer can run the agent against
 their app and inspect traces with no infrastructure standing up.
-The existing `RecordParser` and the Vue UI are reusable; the gap
-is the plugin shell, an in-memory query layer, and the embedding
-glue. Either a JVM impl reusing the existing parser or a non-JVM
+The existing `RecordParser` is reusable; the gap is the plugin
+shell, an in-memory query layer, and the view. Either a JVM impl reusing the existing parser or a non-JVM
 port is valid since the wire format is language-neutral.
 
 ### Alternative infrastructure components
 
-The collector / processor / query / UI interfaces speak the wire
-format on the ingest side and a documented HTTP API on the read
-side. Replacements that speak the same contracts are welcome — a
+The collector and processor speak the wire format on the ingest side
+and write a documented ClickHouse schema. Replacements that speak the
+same contracts are welcome — a
 different transport (NATS, Redpanda, plain TCP), a different
 storage engine (Postgres + JSONB, Parquet on object store, DuckDB
-file), or a different query layer (GraphQL).
-
-### UI features
-
-The UI is in `arachna-trace-ui/` (Vue 3 + TypeScript). It talks
-to the query API over a documented HTTP surface and is fully
-decoupled from the agent. Contributions matching the project's
-hypothesis-driven debugging direction (cross-request /
-cross-thread / cross-session navigation as one motion, identity
-and value lineage as first-class, surfacing analysis findings
-prominently) are particularly welcome.
+file).
 
 ## What is *not* in scope
 
@@ -299,8 +281,6 @@ does not impose Java style on a Python or Go port.
   conversion work later. Infrastructure code under
   `arachna-trace-infra/` runs in our containers and stays on
   Java 17 with no constraint.
-- **UI.** TypeScript strict mode; existing code is the reference.
-  Component-level tests when behaviour is non-trivial.
 - **New agents (other languages).** Conform to the wire-format spec
   ([spec/SPEC.md](spec/SPEC.md)); otherwise follow the
   target language's standard formatting and testing conventions.

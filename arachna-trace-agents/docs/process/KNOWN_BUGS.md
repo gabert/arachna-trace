@@ -9,7 +9,6 @@ code comments, the roadmap, and other docs). Look here to answer
 - **B** Bug (correctness / wrong data)
 - **L** Leak (memory / state)
 - **D** Data quality (degradation / inaccuracy)
-- **U** UI (frontend issue in `arachna-trace-ui/`)
 - **A** Architectural (instrumentation / runtime limits, pre-existing)
 
 **Status values:**
@@ -48,8 +47,6 @@ For *open* items and what to do about them, see `ROADMAP.md`.
 | D-08 | Low      | ACCEPTED | Subtle      | `runScoped` body sees swapped stack — caller's outer call invisible |
 | D-09 | Low      | ACCEPTED | Data quality | Cyclic graphs hash differently depending on traversal entry |
 | D-10 | High     | OPEN     | Data quality | Truncation marker drops envelope — breaks identity, mutation detection, object-tree walk |
-| U-01 | Medium   | FIXED    | UI          | Tree pane stops responding after several watch-row navigations |
-| U-02 | Low      | OPEN     | UI          | Watch-row click highlights the JsonTree node but the left pane does not scroll it into view |
 | A-01 | —        | ACCEPTED | Pre-existing | `new Thread(r).start()` without instrumentation: no propagation |
 | A-02 | —        | ACCEPTED | Pre-existing | Custom executors via `CompletableFuture.runAsync` not covered |
 | A-03 | —        | ACCEPTED | Pre-existing | Virtual threads — should work via thread-locals, not tested |
@@ -508,7 +505,7 @@ trusting it as a real change. The `own_hash` column in the watch
 panel (and `__meta__.own_hash` in the wire format) is invariant
 under cycle-entry direction and surfaces the real signal — see the
 "own_hash — per-envelope own-state hash" section in
-`BUG_FINDING_DESIGN.md`.
+`spec/HASHING.md`.
 
 **Reference case:** `BookEntity #193` in the demo: four distinct
 deep hashes (`dd3deb9c`, `7e0950ec`, `fe0d7f3c`, `9279c45c`)
@@ -614,120 +611,6 @@ implementation cost is non-trivial.
   with the JCS migration in the spec-evolution roadmap entry).
 - `arachna-trace-agents/docs/truncation.md` — describe the new shape and
   what it preserves.
-
----
-
-## UI
-
-### U-01 — Tree pane stops responding after several watch-row navigations
-
-**Status:** FIXED. Architectural reframe rather than a point fix.
-**Where (was):** `arachna-trace-ui/src/components/JsonTree.vue`
-auto-expanding watchers + global `highlight` ref.
-
-**Was:** The watch-row click set a global `highlight` ref that
-every mounted `JsonTree` listened to via deep prop chains, with
-reactive watchers that auto-expanded matching nodes. With several
-open calls and deep payloads, the per-click recompute fanout grew
-faster than Vue could flush, eventually starving the toggle
-hit-tests.
-
-**Fix (architectural reframe):**
-
-- The page now treats a request as an addressable timeline of
-  frames keyed by the `seq` ordering primitive. Navigation is
-  imperative: `SessionDetailView` keeps a
-  `frameRefs[callId] → FrameCard` map and a single
-  `goto({callId, kind, path})` entry point that walks
-  `frame.revealAt(kind, path)` →
-  `payloadViewer.revealPath(path)`. Only the targeted component
-  is touched per click; nothing else on the page reacts.
-- `PayloadViewer` is the sole owner of expansion state for its
-  tree (a `Set` of JSON-stringified path keys). User toggle and
-  imperative reveal both mutate the same set — no two sources of
-  truth fighting.
-- `JsonTree` is now a dumb recursive renderer: it receives an
-  `isExpanded(key)` callback and emits `toggle(key)` / `pin` /
-  `follow-cycle`. No `highlight` prop, no `containsMatch` /
-  `isMatch` computeds, no auto-expand watchers, no
-  provide/inject of reactive refs.
-- Highlight is pure DOM: `revealPath` queries `[data-path="…"]`
-  after Vue commits, adds a `.flashed` class. No reactive
-  cascade.
-- Cycle-ref chip resolution lives inside the `PayloadViewer` —
-  the cycle target is by definition an ancestor in the same
-  payload, so a local `findPathToObjectId(data, targetId)` walk
-  suffices; no id-based highlight fallback at the global level.
-
-**Why this also helps future products on the schema side:** the
-same addressing model — `(seq, kind, path)` — composes cleanly into
-URLs, which means "share me a link to that exact field at that
-exact moment" becomes trivial when we add router state for it.
-
----
-
-### U-02 — Left pane sometimes doesn't scroll to the highlighted node
-
-**Status:** OPEN. Visual-only; the address is correct, only the
-auto-scroll convenience is missing.
-**Where:** `arachna-trace-ui/src/components/JsonTree.vue`
-(`scrollSelfIfMatching` — the `watch(isMatch, …)` and
-`watch(navTick, …)` post-flush handlers) and the surrounding
-navigation flow in `SessionDetailView.vue` / `PayloadViewer.vue`.
-
-**Symptom:** Clicking a watch row whose target is deep in the tree
-(e.g. one of the later appearances of `BookEntity #193`) correctly
-applies the `.flashed` highlight class to the matching JsonTree
-node, **but** the left pane does not scroll the node into view —
-the user has to scroll manually to find the amber-outlined row.
-The watch panel's "current row" highlight is correct in lockstep,
-so the navigation address is right; only the `scrollIntoView` side
-is failing.
-
-**Reproduction:**
-
-1. Pick a demo session, pick a request that mutates a tracked
-   object (e.g. session containing `BookEntity #193`).
-2. Pin `BookEntity #193` as a watch.
-3. Click the watch's last appearance row (deep in the tree).
-4. Observe: row on the right turns amber, target node has
-   `.flashed` on the left, but the visible scroll position of the
-   left pane is unchanged.
-
-**What was tried:**
-
-- Two cooperating watchers (`watch(isMatch, …, immediate, post)`
-  plus `watch(navTick, …, post)`) so re-clicks and freshly-mounted
-  matches both run a scroll attempt.
-- Switched the scroll target from `.jt-node` (whose bounding box
-  is the entire expanded subtree, often thousands of pixels tall)
-  to `.jt-row` (the visible row inside the node). The issue
-  persists.
-
-**Suspected causes to investigate:**
-
-- `scrollIntoView` may resolve to the wrong scrollable ancestor.
-  PrimeVue's Splitter inserts wrapping divs around the
-  SplitterPanel; the actual scroll container may differ from what
-  `:deep(.left-pane)` CSS sets `overflow-y: auto` on. Walk up
-  `parentElement` from the target with
-  `getComputedStyle().overflowY` to confirm which element is doing
-  the scrolling.
-- Post-flush may fire before the deepest recursive levels mount,
-  so `nodeRef.value` is the right element but its position in
-  layout is premature; subsequent renders push it. Adding a
-  `requestAnimationFrame` (or two) before the `scrollIntoView`
-  call may help — wait for layout to settle.
-- The matched element may be technically "in viewport" of the
-  scroll container at the time of the call (so `scrollIntoView`
-  becomes a no-op) yet visually obscured by another stacking
-  context. Replace `scrollIntoView` with explicit
-  `container.scrollTop = …` arithmetic, computing the target
-  offset relative to the scroll container.
-
-**Workaround for now:** The user can scroll manually; the
-highlight class is correct so the target is findable visually once
-on screen.
 
 ---
 

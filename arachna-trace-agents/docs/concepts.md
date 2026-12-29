@@ -27,7 +27,6 @@ Per-method-invocation UUID. The producer (agent) generates one
 fresh UUID per `recordEntry`; the same UUID rides on both `MS`
 (start) and `ME` (end). The processor pairs `MS`↔`ME` by
 `call_id`, not by stack ordering — see
-[bug-finding.md](../../arachna-trace-ui/docs/internals/bug-finding.md) and
 [../../arachna-trace-infra/docs/internals/processor.md](../../arachna-trace-infra/docs/internals/processor.md). Wire
 tag: **`CI`**.
 
@@ -80,9 +79,9 @@ MD5 over the envelope's own scalars *plus the child ids* (not
 their content). Detects "did *this* object's own data change".
 Invariant under cycle-entry direction and sibling-envelope
 mutations. The right shape for **flat row inspection** and the
-detection predicate behind the Mutations panel. Lives in
+detection predicate for in-place mutation. Lives in
 `__meta__.own_hash` and `payloads.own_hashes`. See
-[bug-finding.md](../../arachna-trace-ui/docs/internals/bug-finding.md) for the algorithm and why both
+[HASHING.md](../../spec/HASHING.md) for the algorithm and why both
 hashes coexist.
 
 ### `__meta__`

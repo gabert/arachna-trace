@@ -1,7 +1,7 @@
 # Arachna Trace release / quickstart
 
-Try Arachna Trace in 60 seconds. Only Docker is required — Java is **not** needed
-for the demo (the demo Spring Boot app already runs in a container with
+Runs the server setup (collector, Kafka, processor, ClickHouse) with a demo
+application. Only Docker is required — Java is **not** needed for the demo (the demo Spring Boot app already runs in a container with
 the agent baked in).
 
 ## Try it
@@ -12,9 +12,18 @@ curl -O https://raw.githubusercontent.com/gabert/arachna-trace/main/release/comp
 docker-compose up
 ```
 
-Open <http://localhost:8080>. The UI lands on a session populated by the
-demo container, which fires a small traffic burst on boot. You should see
-traces immediately.
+The demo container fires a small traffic burst on boot. Its recorded calls
+are in ClickHouse and can be read with SQL:
+
+```bash
+docker-compose exec clickhouse clickhouse-client \
+    --user arachna_trace --password arachna_trace -d arachna_trace \
+    --query "SELECT signature, return_type, duration_ms FROM calls ORDER BY ts_in LIMIT 20 FORMAT PrettyCompact"
+```
+
+The setup has no screen. To compare a code change on your own computer, with
+a page to read, use [arachna-trace-review](../arachna-trace-review/README.md); it does
+not need this setup.
 
 To shut everything down and reclaim the disk:
 
@@ -30,13 +39,10 @@ docker-compose down -v
 | `clickhouse` | Stores parsed calls + payloads |
 | `collector` | Receives binary records from agents over HTTP, publishes to Kafka |
 | `processor` | Consumes Kafka, renders + hashes, writes to ClickHouse |
-| `query` | Read-only HTTP API in front of ClickHouse |
-| `ui` | Vue/PrimeVue UI served by nginx (also proxies `/api/*` to `query`) |
 | `demo-spring-boot` | Library demo app with the Arachna Trace agent attached |
-| `demo-traffic` | One-shot container that hits the demo a few times so the UI is non-empty |
+| `demo-traffic` | One-shot container that hits the demo a few times so the store is non-empty |
 
-Only `ui` exposes a host port (`8080:80`). The rest talk over the
-internal Docker network.
+No service exposes a host port; they talk over the internal Docker network.
 
 ## Upgrading
 
@@ -46,7 +52,7 @@ To pull a newer release into the same `arachna-trace/` directory:
 docker-compose down -v           # stop + wipe ClickHouse volume (clean slate)
 curl -fsSLO https://raw.githubusercontent.com/gabert/arachna-trace/main/release/compose.yml
 docker-compose pull              # pull new images from GHCR
-docker-compose up                # demo-traffic auto-fires; UI on :8080
+docker-compose up                # demo-traffic auto-fires
 ```
 
 `-v` is the simple path. ClickHouse runs schema-init only on a fresh
@@ -83,7 +89,7 @@ release is a single command:
 ```
 
 The script verifies the local environment (Docker, multi-arch buildx
-builder, GHCR auth, repo layout), then builds all six images for
+builder, GHCR auth, repo layout), then builds all four images for
 `linux/amd64` + `linux/arm64` and pushes them with both `:v0.1.0` and
 `:latest` tags.
 
@@ -107,8 +113,8 @@ builder, GHCR auth, repo layout), then builds all six images for
    - Or `gh` CLI:
 
      ```bash
-     for n in arachna-trace-collector arachna-trace-processor arachna-trace-query \
-              arachna-trace-demo-spring-boot arachna-trace-clickhouse arachna-trace-ui; do
+     for n in arachna-trace-collector arachna-trace-processor \
+              arachna-trace-demo-spring-boot arachna-trace-clickhouse; do
        gh api -X PATCH /user/packages/container/$n -f visibility=public
      done
      ```

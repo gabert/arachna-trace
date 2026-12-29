@@ -23,8 +23,7 @@ import java.util.stream.Collectors;
  *
  * <p>Purpose — the liveness sweep: after exercising the application
  * (regression suite, staging traffic), diff this file against the
- * signatures actually observed
- * ({@code GET /api/analysis/observed-signatures?session_id=...}).
+ * signatures actually observed in the recording.
  * Instrumented-but-never-called methods are code that survived a change
  * (often an AI-generated refactor) without ever executing — candidates
  * for removal, with evidence.</p>

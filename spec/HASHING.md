@@ -5,7 +5,7 @@
 The agent emits CBOR envelopes (see [CBOR-ENVELOPE.md](CBOR-ENVELOPE.md))
 without hashes. The processor adds **content hashes** during rendering,
 producing the form that lands in storage and that downstream tools
-(UI, AI agents, analytics) consume.
+(review tools, AI agents, analytics) consume.
 
 This document defines the hash construction so any processor produces
 **the same hash** for the same envelope tree. That portability is the
@@ -228,9 +228,7 @@ content does NOT enter the parent's own-state hash.
 Without `own_hash`, a row reader inspecting an `Author` whose
 `books[i].isbn` was rewritten by another method sees the `Author`
 row's `hash` shift — even though the author itself didn't change.
-`own_hash` cleanly separates the two questions. See
-[bug-finding.md](../arachna-trace-ui/docs/internals/bug-finding.md) for
-the user-facing workflow that uses it.
+`own_hash` cleanly separates the two questions.
 
 ### 7.2 Algorithm
 
@@ -321,9 +319,9 @@ envelope's problem.
 
 ### 7.4 What this enables
 
-- **Per-row mutation detection** in the UI's WatchPanel — bands
-  flip on `own_hash` transitions, not on `hash` drift caused by
-  child mutations.
+- **Per-object mutation detection** — a change shows as an
+  `own_hash` transition, not as `hash` drift caused by child
+  mutations.
 - **Cycle-direction invariance** — sidesteps the false positives
   catalogued in [process/KNOWN_BUGS.md → D-09](../arachna-trace-agents/docs/process/KNOWN_BUGS.md).
 - **Indexed cross-call lookup** — `payloads.own_hashes` is a
@@ -463,7 +461,7 @@ md5(...) = a3f72c1b3e2d8895f4c11d09e6b27a4d   (illustrative)
 
 ### Step 5 — the transformed output
 
-What lands in storage / what the UI consumes:
+What lands in storage / what readers consume:
 
 ```
 {
@@ -497,10 +495,9 @@ Mutate Book's `isbn` to `"9780620"`:
    → different MD5.
 3. Author's `__meta__.hash` changes even though *Author's own
    fields* didn't move. That's the Merkle propagation — the
-   reason the UI also exposes `own_hash` (a sibling hash that
+   reason `own_hash` exists as well (a sibling hash that
    ignores child content; see
-   [../reference/concepts.md](../arachna-trace-agents/docs/concepts.md) and
-   [bug-finding.md](../arachna-trace-ui/docs/internals/bug-finding.md)).
+   [concepts.md](../arachna-trace-agents/docs/concepts.md)).
 
 ### A note on illustrative vs real bytes
 

@@ -78,9 +78,8 @@ sudo apt install docker-compose       # Debian / Ubuntu
 sudo dnf install docker-compose       # Fedora / RHEL
 ```
 
-The demo runs a Spring Boot app with the agent already attached,
-fires a small traffic burst on boot, and lands you on populated
-traces.
+The demo runs the server setup and a Spring Boot app with the agent
+already attached, and fires a small traffic burst on boot.
 
 ```bash
 mkdir arachna-trace && cd arachna-trace
@@ -88,8 +87,23 @@ curl -fsSLO https://raw.githubusercontent.com/gabert/arachna-trace/main/release/
 docker-compose up
 ```
 
-Open <http://localhost:8080>. Full notes (services, troubleshooting,
-release process) in [`release/`](release/README.md).
+The recorded calls are in ClickHouse and can be read with SQL:
+
+```bash
+docker-compose exec clickhouse clickhouse-client \
+    --user arachna_trace --password arachna_trace -d arachna_trace \
+    --query "SELECT signature, return_type, duration_ms FROM calls ORDER BY ts_in LIMIT 20 FORMAT PrettyCompact"
+```
+
+Full notes (services, troubleshooting, release process) in
+[`release/`](release/README.md).
+
+## See what a code change does
+
+[arachna-trace-review](arachna-trace-review/README.md) runs one scenario
+on the old and on the new version of a git project, records both, and
+writes a page that shows what changed at runtime next to the code
+change. It works on your own computer and needs no server.
 
 ## Upgrading
 
@@ -444,12 +458,13 @@ The repo splits into four logical pieces, each with its own docs:
   agent's quickstart, config, and internals live at
   [arachna-trace-agents/jvm/docs/](arachna-trace-agents/jvm/docs/).
 - **[arachna-trace-infra/](arachna-trace-infra/)** — language-neutral
-  server-side pipeline: Netty collector, Kafka-fed processor, query
-  HTTP API, ClickHouse schema. Docs at
+  server-side pipeline: Netty collector, Kafka-fed processor,
+  ClickHouse schema. Docs at
   [arachna-trace-infra/docs/](arachna-trace-infra/docs/) cover
   [deployment modes](arachna-trace-infra/docs/reference/deployment-modes.md)
   and per-component config.
-- **[arachna-trace-ui/](arachna-trace-ui/)** — Vue/PrimeVue UI.
+- **[arachna-trace-review/](arachna-trace-review/)** — local tool that
+  compares the old and the new version of a program at runtime.
 - **[spec/](spec/)** — language-neutral wire-format contract, the
   load-bearing interface between agents and infra. Start at
   [spec/SPEC.md](spec/SPEC.md).

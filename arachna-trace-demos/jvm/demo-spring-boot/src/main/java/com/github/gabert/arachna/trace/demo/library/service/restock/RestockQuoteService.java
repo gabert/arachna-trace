@@ -14,11 +14,11 @@ import java.util.Map;
 
 /**
  * Restock quote: what replacing an author's catalog would cost. The demo
- * flow for the AI-code-audit workflows — the appraisal logic exists in two
+ * flow for comparing two code versions — the appraisal logic exists in two
  * versions (see {@link RestockAppraiser}) selected by the
  * {@code library.restock.policy} property ({@code classic} default,
- * {@code refactored}), so the same scenario recorded twice yields two
- * sessions the Behavior diff screen can compare.
+ * {@code refactored}), so the same scenario can be recorded once with
+ * each version.
  */
 @Service
 public class RestockQuoteService {

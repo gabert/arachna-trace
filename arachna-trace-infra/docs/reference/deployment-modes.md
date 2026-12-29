@@ -35,9 +35,7 @@ Both `.dft` files and HTTP batches encode the same wire format (see
 ```
 agent --HTTP--> collector --Kafka--> processor --HTTP--> ClickHouse
                                                               |
-                                                          query API
-                                                              |
-                                                          arachna-trace-ui
+                                                          SQL / readers
 ```
 
 Used as the production reference today. Shaped around:
@@ -63,9 +61,7 @@ requires multi-host capture or replicated storage uses it. See
 ```
 agent --file--> .dft files --tail--> RecordParser --insert--> DuckDB file
                                                                     |
-                                                                query API
-                                                                    |
-                                                                arachna-trace-ui
+                                                                SQL / readers
 ```
 
 DuckDB is an embedded analytical SQL engine: columnar, vectorized,
@@ -88,17 +84,15 @@ Does **not** satisfy:
 - TB-class data with multi-year retention
 - Production back-pressure isolation (no queue between agent and store)
 
-The existing `QueryHandler` SQL is mostly portable to DuckDB with light
-dialect tweaks, so this mode reuses the most code.
+The ClickHouse schema is mostly portable to DuckDB with light dialect
+tweaks.
 
 ## Local mode (in-memory) — extension point
 
 ```
 agent --file--> .dft files --tail--> RecordParser --insert--> Map<...>
                                                                     |
-                                                                query API
-                                                                    |
-                                                                arachna-trace-ui
+                                                                SQL / readers
 ```
 
 Pure in-memory store, ~50 MB RAM at the scale of one developer's
@@ -107,7 +101,7 @@ session. Suited to:
 - Solo developer debugging one application on one laptop
 - Demo / first-impression / "see what this thing does" without Docker
 - IDE plugin packaging (IntelliJ, VS Code, etc.) — the JAR sits inside
-  the plugin, the UI sits inside an embedded browser
+  the plugin
 
 Does **not** satisfy:
 
@@ -127,7 +121,6 @@ The agent and the postprocessing logic are bit-for-bit reusable:
 | `RecordParser` (UUID-keyed MS↔ME pairing) | yes |
 | `ParsedCall`, `AgentRun` types | yes |
 | `ObjectIdCollector`, `ScalarTokenCollector` | yes (pure JSON walks) |
-| `arachna-trace-ui` (Vue app) | yes (consumes a stable JSON API contract) |
 
 Roughly 80% of the codebase is independent of storage and transport.
 Building a new deployment mode means swapping two layers, not rewriting
@@ -140,11 +133,10 @@ the system.
 | Transport | file tail (`WatchService`) | file tail or single HTTP intake | HTTP collector → Kafka |
 | Storage | in-memory `Map` + inverted indexes | DuckDB JDBC + persistent file | ClickHouse cluster |
 | Query backend | `Map` lookups | DuckDB SQL | ClickHouse SQL |
-| Query API surface | identical | identical | identical (current) |
-| HTTP server | JDK `HttpServer` (localhost) | JDK `HttpServer` (localhost or LAN) | Netty (current) |
 
-The *query API surface* — the JSON contract the UI consumes — is the
-contract. Every mode must implement it; the UI does not change.
+No reader for the stored data ships today: ClickHouse is queried with SQL.
+The local review tool ([arachna-trace-review](../../../arachna-trace-review/README.md))
+reads `.dft` files directly and needs none of these modes.
 
 ## Size limits across the pipeline — alignment contract
 
@@ -246,9 +238,9 @@ layer.
 | Multiple services / multiple hosts in production | Distributed |
 | Multi-year retention, replication, compliance | Distributed |
 | AI agents querying production traces at scale | Distributed |
-| IDE plugin / standalone JAR distribution | Local (embedded UI) |
+| IDE plugin / standalone JAR distribution | Local |
 
-The modes are not in tension. They share an agent and a UI; they
+The modes are not in tension. They share an agent; they
 target different points on the spectrum from "one developer at a
 laptop" to "audit substrate for a regulated organization."
 

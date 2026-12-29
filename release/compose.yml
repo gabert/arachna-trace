@@ -1,7 +1,8 @@
 # ArachnaTrace quickstart compose
 #
 #   docker compose up
-#   open http://localhost:8080
+#
+# Recorded calls land in ClickHouse; see release/README.md for a query.
 #
 # Pulls pre-built images from GHCR; no source on the host needed.
 # Bump the :latest tag (or pin :latest) to upgrade.
@@ -56,21 +57,6 @@ services:
       clickhouse:
         condition: service_healthy
 
-  # --- Query API (read-only HTTP in front of ClickHouse, consumed by UI) ---
-  query:
-    image: ghcr.io/gabert/arachna-trace-query:v0.0.5
-    depends_on:
-      clickhouse:
-        condition: service_healthy
-
-  # --- UI (nginx serving Vue dist; proxies /api/ → query) ---
-  ui:
-    image: ghcr.io/gabert/arachna-trace-ui:v0.0.5
-    ports:
-      - "8080:80"
-    depends_on:
-      - query
-
   # --- Demo Spring Boot (agent baked in) ---
   demo-spring-boot:
     image: ghcr.io/gabert/arachna-trace-demo-spring-boot:v0.0.5
@@ -82,7 +68,7 @@ services:
       timeout: 5s
       retries: 30
 
-  # --- Traffic generator (one-shot: hits the demo so the UI is non-empty) ---
+  # --- Traffic generator (one-shot: hits the demo so the store is non-empty) ---
   #
   # Each iteration drives the full forensic story:
   #   1. POST /api/library/demo-scenario — main scenario, succeeds, but
@@ -94,10 +80,8 @@ services:
   #      continues).
   #
   # Both calls share a cookie jar so they land in the same Spring HTTP
-  # session — the UI's session view then shows two requests, one green
-  # ("no exceptions") and one red ("3 exceptions in trace") — the cross-
-  # request "request 2 broke because of request 1" story the new tooling
-  # is built around.
+  # session: one request without exceptions, and one that broke because
+  # of what the first one changed.
   demo-traffic:
     image: curlimages/curl:8.10.1
     depends_on:

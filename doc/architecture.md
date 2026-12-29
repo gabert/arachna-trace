@@ -8,7 +8,7 @@ there.
 
 > **Two architecture docs.** This one (`doc/architecture.md`) is the
 > system-wide view — language-agnostic, the whole agent →
-> collector → Kafka → processor → ClickHouse → UI pipeline. The
+> collector → Kafka → processor → ClickHouse pipeline. The
 > sibling doc at
 > [`arachna-trace-agents/jvm/docs/architecture.md`](../arachna-trace-agents/jvm/docs/architecture.md)
 > zooms into the **agent's** internal data flow — the only
@@ -106,7 +106,7 @@ bytes is a first-class citizen of the same pipeline.
 ```
 
 The boundary sits at the agent's output. Anything downstream of that
-boundary — collector, Kafka, processor, storage, UI — operates on wire
+boundary — collector, Kafka, processor, storage — operates on wire
 bytes only, so a non-Java agent shares the same downstream pipeline as
 the reference Java agent.
 

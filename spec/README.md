@@ -25,5 +25,5 @@ Reference implementations:
 - **Server-side pipeline (consumer):** [`../arachna-trace-infra/`](../arachna-trace-infra/)
 
 A new agent in any language is conformant if pointing it at the
-existing collector and reading the resulting UI shows the expected
+existing collector and reading the stored calls shows the expected
 calls, arguments, and mutations.

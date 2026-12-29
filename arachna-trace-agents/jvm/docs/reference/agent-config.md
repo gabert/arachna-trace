@@ -4,12 +4,11 @@ The Java agent's runtime knobs. Read via `-javaagent` from
 `arachna-agent.cfg` (a properties file with `key=value` lines;
 `#`-prefixed lines are comments).
 
-Arachna Trace has four components, each with its own config:
+Arachna Trace has three components, each with its own config:
 
 - **Agent** — this doc.
 - **Collector server** — [collector-config.md](../../../../arachna-trace-infra/docs/reference/collector-config.md).
 - **Processor server** — [processor-config.md](../../../../arachna-trace-infra/docs/reference/processor-config.md).
-- **Query server** — [query-server-config.md](../../../../arachna-trace-infra/docs/reference/query-server-config.md).
 
 For the cross-component size-limit alignment contract, see
 [deployment-modes.md](../../../../arachna-trace-infra/docs/reference/deployment-modes.md#size-limits-across-the-pipeline--alignment-contract).
@@ -161,8 +160,7 @@ agent wove advice into, in the exact signature format traces carry
 This is one half of the *liveness sweep* (see
 [AI code audit](../../../docs/ai-code-audit.md)): after exercising the
 application — regression suite, staging traffic — diff the inventory
-against the signatures actually observed
-(`GET /api/analysis/observed-signatures?session_id=...`). Methods that
+against the signatures actually observed in the recording. Methods that
 are instrumented but never executed are code that survived a change
 (often an AI-generated refactor) without ever running.
 
@@ -171,7 +169,7 @@ format-parity test), so the diff is a plain line comparison:
 
 ```bash
 sort instrumented-methods.txt > inventory.sorted
-curl -s 'http://localhost:8082/api/analysis/observed-signatures?session_id=SID'   | jq -r '.[].signature' | sort > observed.sorted
+grep -h '^MS;' SESSION-*/*.dft | cut -d';' -f2- | sort -u > observed.sorted
 comm -23 inventory.sorted observed.sorted   # instrumented, never called
 ```
 

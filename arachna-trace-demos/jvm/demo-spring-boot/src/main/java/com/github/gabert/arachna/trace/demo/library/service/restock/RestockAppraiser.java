@@ -15,9 +15,8 @@ import java.math.RoundingMode;
  * lookup into one try/catch — silently swallowing the legacy-identifier
  * exception and losing the vintage premium — and switches rounding to
  * HALF_EVEN. Both edits look harmless in a code diff; both change output.
- * The audit demo records one session per version and shows the difference
- * on the Behavior diff screen, and the swallowed exception on the Flow
- * narrative.</p>
+ * A recording of each version shows the difference and the swallowed
+ * exception.</p>
  *
  * <p>The two versions live behind a runtime switch (rather than two branches
  * of the repository) so the demo can record both in one build; from the

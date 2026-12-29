@@ -1,9 +1,8 @@
 # syntax=docker/dockerfile:1.7
 #
-# Multi-target Dockerfile for the four Java services:
+# Multi-target Dockerfile for the three Java services:
 #   - collector            (Netty HTTP → Kafka)
 #   - processor            (Kafka → render+hash → ClickHouse)
-#   - query                (HTTP API in front of ClickHouse, consumed by UI)
 #   - demo-spring-boot     (Spring Boot demo with the agent baked in)
 #
 # Build context: repo root.
@@ -62,16 +61,6 @@ CMD ["config=/app/config.cfg"]
 FROM jre-base AS processor
 COPY --from=builder /src/arachna-trace-infra/record-processor-server/target/record-processor-server.jar /app/app.jar
 COPY release/configs/processor.cfg /app/config.cfg
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
-CMD ["config=/app/config.cfg"]
-
-# -------------------------------------------------------------------
-# Query (HTTP API for UI)
-# -------------------------------------------------------------------
-FROM jre-base AS query
-COPY --from=builder /src/arachna-trace-infra/record-query-server/target/record-query-server.jar /app/app.jar
-COPY release/configs/query.cfg /app/config.cfg
-EXPOSE 8082
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 CMD ["config=/app/config.cfg"]
 

@@ -20,7 +20,7 @@ For what Arachna Trace is and why, see the [repo root README](../README.md).
 ## Solution-level — `doc/`
 
 - [`doc/architecture.md`](architecture.md) — system-wide pipeline
-  (agent → collector → Kafka → processor → ClickHouse → UI),
+  (agent → collector → Kafka → processor → ClickHouse),
   language-agnostic.
 
 ## Wire-format specification — `spec/`
@@ -65,7 +65,7 @@ Language-neutral concepts that apply to any agent implementation.
 - [`mutation-detection.md`](../arachna-trace-agents/docs/mutation-detection.md) —
   enabling `AX` to capture argument state at both entry and exit.
 - [`process/KNOWN_BUGS.md`](../arachna-trace-agents/docs/process/KNOWN_BUGS.md) —
-  bug catalog with stable IDs (B/L/D/U/A) and current status.
+  bug catalog with stable IDs (B/L/D/A) and current status.
 - [`process/ROADMAP.md`](../arachna-trace-agents/docs/process/ROADMAP.md) —
   open backlog, deferred items, motivation per feature.
 
@@ -114,7 +114,7 @@ JVM-specific implementation of the agent contract.
 
 ## Infrastructure docs — `arachna-trace-infra/docs/`
 
-Server-side pipeline: collector → Kafka → processor → ClickHouse → query.
+Server-side pipeline: collector → Kafka → processor → ClickHouse.
 
 ### Reference
 
@@ -125,8 +125,6 @@ Server-side pipeline: collector → Kafka → processor → ClickHouse → query
   `arachna-collector.cfg` options (Netty intake, Kafka producer).
 - [`reference/processor-config.md`](../arachna-trace-infra/docs/reference/processor-config.md) —
   `arachna-processor.cfg` options (Kafka consumer, ClickHouse sink).
-- [`reference/query-server-config.md`](../arachna-trace-infra/docs/reference/query-server-config.md) —
-  `arachna-query.cfg` options (HTTP API, ClickHouse URL).
 
 ### Internals
 
@@ -135,15 +133,8 @@ Server-side pipeline: collector → Kafka → processor → ClickHouse → query
   relays them.
 - [`internals/processor.md`](../arachna-trace-infra/docs/internals/processor.md) —
   render → hash → MS/ME pair → ClickHouse insert pipeline.
-- [`internals/query-server.md`](../arachna-trace-infra/docs/internals/query-server.md) —
-  read-only JSON API, ClickHouse parameter binding, endpoint
-  families.
 
-## UI docs — `arachna-trace-ui/docs/`
+## Review tool — `arachna-trace-review/`
 
-- [`internals/ui.md`](../arachna-trace-ui/docs/internals/ui.md) —
-  Vue / PrimeVue browser: tech stack, narrative model, "surface
-  signals, leave judgment to the user" philosophy.
-- [`internals/bug-finding.md`](../arachna-trace-ui/docs/internals/bug-finding.md) —
-  UI bug-finder design: `hash` vs. `own_hash`, Mutations panel,
-  provenance, value search.
+- [`README.md`](../arachna-trace-review/README.md) — compares the old and
+  the new version of a program at runtime, locally from git.

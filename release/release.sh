@@ -12,7 +12,7 @@
 # What it does, in order:
 #   1. Verify local environment (docker daemon, buildx, repo layout,
 #      and — only when pushing — multi-arch builder + GHCR auth).
-#   2. Build all six images.
+#   2. Build all four images.
 #   3. Push to ghcr.io/gabert/arachna-trace-* (or --load locally with --no-push).
 #
 # First-time-per-image-name follow-up (one-shot per package, in GitHub UI):
@@ -61,10 +61,8 @@ BUILDER_NAME="arachna-trace-builder"
 IMAGES=(
     "arachna-trace-collector:release/Dockerfile:collector"
     "arachna-trace-processor:release/Dockerfile:processor"
-    "arachna-trace-query:release/Dockerfile:query"
     "arachna-trace-demo-spring-boot:release/Dockerfile:demo-spring-boot"
     "arachna-trace-clickhouse:release/Dockerfile.clickhouse:"
-    "arachna-trace-ui:release/Dockerfile.ui:"
 )
 
 # ---------------------------------------------------------------- phase 1: verify env
@@ -185,14 +183,12 @@ fi
 
 # Sanity-check we're at the repo root with the expected layout.
 [[ -f "$REPO_ROOT/release/Dockerfile"            ]] || die "missing release/Dockerfile"
-[[ -f "$REPO_ROOT/release/Dockerfile.ui"         ]] || die "missing release/Dockerfile.ui"
 [[ -f "$REPO_ROOT/release/Dockerfile.clickhouse" ]] || die "missing release/Dockerfile.clickhouse"
 [[ -d "$REPO_ROOT/arachna-trace-shared"               ]] || die "missing arachna-trace-shared/ source"
 [[ -d "$REPO_ROOT/arachna-trace-agents/jvm"           ]] || die "missing arachna-trace-agents/jvm/ source"
 [[ -d "$REPO_ROOT/arachna-trace-jvm-extensions"       ]] || die "missing arachna-trace-jvm-extensions/ source"
 [[ -d "$REPO_ROOT/arachna-trace-infra"                ]] || die "missing arachna-trace-infra/ source"
 [[ -d "$REPO_ROOT/arachna-trace-demos/jvm"            ]] || die "missing arachna-trace-demos/jvm/ source"
-[[ -d "$REPO_ROOT/arachna-trace-ui"                   ]] || die "missing arachna-trace-ui/ source"
 
 green "    environment OK"
 
@@ -279,8 +275,8 @@ from \`docker compose up\` will fail until you flip them to public:
 
 Or via gh CLI:
 
-  for n in arachna-trace-collector arachna-trace-processor arachna-trace-query \\
-           arachna-trace-demo-spring-boot arachna-trace-clickhouse arachna-trace-ui; do
+  for n in arachna-trace-collector arachna-trace-processor \\
+           arachna-trace-demo-spring-boot arachna-trace-clickhouse; do
     gh api -X PATCH /user/packages/container/\$n -f visibility=public
   done
 

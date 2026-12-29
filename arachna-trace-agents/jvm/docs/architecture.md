@@ -11,7 +11,7 @@ source language that emits conformant bytes.
 > **Two architecture docs.** This one zooms into the **agent's**
 > internal data flow — the only language-specific piece. For the
 > system-wide pipeline view (agent → collector → Kafka →
-> processor → ClickHouse → UI, language-agnostic), see
+> processor → ClickHouse, language-agnostic), see
 > [`doc/architecture.md`](../../../doc/architecture.md) at the repo
 > root. For solution-level positioning, see
 > the [repo root README](../../../README.md).
