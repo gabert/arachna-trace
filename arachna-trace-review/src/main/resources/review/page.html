@@ -94,18 +94,20 @@ th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--line)
 thead th{color:var(--mute)}
 thead th:first-child{width:38%}
 td.hot{font-weight:600}
-.src{border:1px solid var(--line);border-radius:6px;padding:6px 0;overflow-x:auto}
-.l{display:flex;min-height:26px;line-height:26px;min-width:max-content}
+.src{border:1px solid var(--line);border-radius:6px;padding:6px 0}
+.l{display:flex;flex-wrap:wrap;min-height:26px;line-height:26px}
 .l i{font-style:normal;width:30px;text-align:center;flex:none;color:var(--mute)}
 .l pre,.l span button{margin:0;font:14px/26px "IBM Plex Mono",Consolas,ui-monospace,monospace}
+.l pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:calc(100% - 30px)}
 .l.d{background:var(--del)}
 .l.a{background:var(--add)}
-.l span{padding:0 12px 0 28px;white-space:nowrap;font-size:14px;color:var(--mute)}
+.l span{padding:0 12px 0 28px;overflow-wrap:anywhere;font-size:14px;color:var(--mute)}
 .l span button{min-height:26px;border:0;background:none;padding:0 6px;color:var(--link);text-decoration:underline;text-underline-offset:3px}
 .l span button.hot{color:var(--hot);font-weight:600}
 footer{padding-block:14px 32px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
 footer p{max-width:110ch;margin:0 0 6px;overflow-wrap:anywhere}
 .empty{padding:20px var(--g);color:var(--mute);margin:0}
+@media(min-width:900px){body{--bar:64px}.bar{position:sticky;top:0;z-index:2;min-height:var(--bar)}#tree{min-height:calc(100vh - var(--bar))}#pane{top:var(--bar);max-height:calc(100vh - var(--bar))}.pick{scroll-margin-top:var(--bar)}}
 @media(max-width:899px){.main{grid-template-columns:minmax(0,1fr)}#tree{border-right:0;min-height:0}#pane{display:none}body{--step:12px}}
 </style>
 <script>
@@ -482,6 +484,8 @@ document.addEventListener('click', e => {
   if (!button) return;
   const d = button.dataset;
   if (d.step) {
+    // With the bar at the top of the window, the button stays under the mouse from step to step.
+    if (wide.matches) scrollTo(0, Math.max(scrollY, $('requests').getBoundingClientRect().bottom + scrollY));
     go(+d.go);
     document.querySelector(`[data-step="${d.step}"]:enabled`)?.focus({ preventScroll: true });
   } else if (d.go) go(+d.go);
