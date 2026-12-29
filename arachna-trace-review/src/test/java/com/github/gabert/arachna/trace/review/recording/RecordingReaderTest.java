@@ -28,8 +28,8 @@ class RecordingReaderTest {
         assertEquals(1, recording.roots().size());
         assertEquals("a.b.C.run(Map,Inner,int[])", root.methodKey());
         assertTrue(root.isPublic);
-        assertEquals("35.00", Values.text(root.received.get("x")));
-        assertEquals("36.00", Values.text(root.receivedAtExit().get("x")));
+        assertEquals("35.00", Values.text(root.values().received().get("x")));
+        assertEquals("36.00", Values.text(root.values().receivedAtExit().get("x")));
         assertFalse(root.children.get(0).isPublic);
         assertEquals(Call.Outcome.VALUE, root.children.get(0).outcome());
     }
@@ -38,10 +38,27 @@ class RecordingReaderTest {
     void keepsWhatWasRecordedBeforeTheProgramWasKilled() throws Exception {
         Recording recording = new RecordingText()
                 .enter("1", null, "a::C.run() -> void [public]", "{}")
-                .raw("TS;1001\nMS;a::C.next(int) -> void [public]\nCI;2\nPI;1\nSQ;2|2\nAR;{\"x\":")
+                .raw("TS;1001\nMS;a::C.next(int) -> void [public]\nCI;00000000-0000-0000-0000-000000000002\nPI;00000000-0000-0000-0000-000000000001\nSQ;2|2\nAR;{\"x\":")
                 .read(folder);
 
         assertEquals(1, recording.damaged());
         assertEquals(Call.Outcome.UNFINISHED, recording.roots().get(0).outcome());
+    }
+
+    @Test
+    void findsValuesThatAreLongerThanAnyBuffer() throws Exception {
+        String text = "ľ".repeat(700_000);
+        Recording recording = new RecordingText()
+                .enter("1", null, "a::C.run(java.lang::String) -> java.lang::String [public]", "{\"x\":\"" + text + "\"}")
+                .leave("1", "VALUE", "\"" + text + "!\"", null)
+                .enter("2", null, "a::C.run(java.lang::String) -> java.lang::String [public]", "{\"x\":\"next\"}")
+                .leave("2", "VALUE", "\"last\"", null)
+                .read(folder);
+
+        assertEquals(text, recording.roots().get(0).values().received().get("x").asText());
+        assertEquals(text + "!", recording.roots().get(0).values().result().asText());
+        assertEquals("last", recording.roots().get(1).values().result().asText());
+        assertTrue(recording.roots().get(0).resultText().length() < 10_000);
+        recording.close();
     }
 }

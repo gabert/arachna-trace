@@ -2,8 +2,6 @@ package com.github.gabert.arachna.trace.review.compare;
 
 import com.github.gabert.arachna.trace.review.recording.Call;
 
-import java.util.List;
-
 /** One step of the compared call tree: a call before, now, or both. */
 public final class Row {
 
@@ -21,8 +19,8 @@ public final class Row {
     /** Identifies the method; the same for both versions of a renamed one. */
     public final String key;
 
-    public List<Change> received = List.of();
-    public List<Change> left = List.of();
+    public Changes received = Changes.NONE;
+    public Changes left = Changes.NONE;
 
     public boolean codeChanged;
     /** The text of the code differs, but only in names of methods that were renamed or moved. */
@@ -69,10 +67,10 @@ public final class Row {
     }
 
     public boolean resultDiffers() {
-        return left.stream().anyMatch(Change::differs);
+        return left.different() > 0;
     }
 
     public boolean inputDiffers() {
-        return received.stream().anyMatch(Change::differs);
+        return received.different() > 0;
     }
 }

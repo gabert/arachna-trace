@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: processor
+  labels: {app: processor}
+spec:
+  # At most one for each partition of the Kafka topic; more stay idle.
+  replicas: 1
+  selector:
+    matchLabels: {app: processor}
+  template:
+    metadata:
+      labels: {app: processor}
+    spec:
+      # Received calls are written on a normal stop.
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: processor
+          image: arachna-trace-processor
+          args:
+            - config=/config/processor.cfg
+            - clickhouse_password=$(CLICKHOUSE_PASSWORD)
+            - kafka.sasl.jaas.config=$(KAFKA_LOGIN)
+          env:
+            - {name: JAVA_TOOL_OPTIONS, value: -XX:MaxRAMPercentage=70}
+          envFrom:
+            - secretRef: {name: arachna-trace}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - {name: config, mountPath: /config}
+      volumes:
+        - name: config
+          configMap: {name: processor}

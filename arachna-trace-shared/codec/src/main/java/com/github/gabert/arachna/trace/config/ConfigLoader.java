@@ -61,6 +61,18 @@ public final class ConfigLoader {
         return merged;
     }
 
+    /**
+     * The settings that start with {@code prefix}, without the prefix. Used to
+     * hand settings on to a library. Empty values are left out.
+     */
+    public static Map<String, String> settingsWithPrefix(Map<String, String> settings, String prefix) {
+        Map<String, String> found = new HashMap<>();
+        settings.forEach((key, value) -> {
+            if (key.startsWith(prefix) && !value.isEmpty()) found.put(key.substring(prefix.length()), value);
+        });
+        return found;
+    }
+
     private static Map<String, String> loadFile(String filePath) throws IOException {
         Map<String, String> map = new HashMap<>();
         try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {

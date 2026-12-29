@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector
+  labels: {app: collector}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: collector}
+  template:
+    metadata:
+      labels: {app: collector}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: collector
+          image: arachna-trace-collector
+          args:
+            - config=/config/collector.cfg
+            - access_token=$(ACCESS_TOKEN)
+            - kafka.sasl.jaas.config=$(KAFKA_LOGIN)
+          env:
+            - {name: JAVA_TOOL_OPTIONS, value: -XX:MaxRAMPercentage=70}
+          envFrom:
+            - secretRef: {name: arachna-trace}
+          ports:
+            - {name: http, containerPort: 8099}
+          readinessProbe:
+            tcpSocket: {port: http}
+          livenessProbe:
+            tcpSocket: {port: http}
+            initialDelaySeconds: 30
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - {name: config, mountPath: /config}
+      volumes:
+        - name: config
+          configMap: {name: collector}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: collector
+spec:
+  selector: {app: collector}
+  ports:
+    - {name: http, port: 8099, targetPort: http}

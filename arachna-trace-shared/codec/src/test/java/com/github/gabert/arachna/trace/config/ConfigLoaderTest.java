@@ -62,6 +62,16 @@ class ConfigLoaderTest {
    }
 
    @Test
+   void settingsWithPrefixDropsThePrefixAndEmptyValues() {
+      Map<String, String> found = ConfigLoader.settingsWithPrefix(Map.of(
+              "kafka.security.protocol", "SASL_SSL",
+              "kafka.sasl.jaas.config", "",
+              "kafka_topic", "records"), "kafka.");
+
+      assertEquals(Map.of("security.protocol", "SASL_SSL"), found);
+   }
+
+   @Test
    void parseEmitTagsAlwaysIncludesMS() {
       // MS is structurally required by downstream parsers (the method-start
       // anchor); the parser must inject it whether or not the user lists it.

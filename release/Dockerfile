@@ -1,8 +1,10 @@
 # syntax=docker/dockerfile:1.7
 #
-# Multi-target Dockerfile for the three Java services:
+# Multi-target Dockerfile for the Java services:
+#   - standalone           (company setup: collector, processor and reviews in one process)
 #   - collector            (Netty HTTP → Kafka)
 #   - processor            (Kafka → render+hash → ClickHouse)
+#   - reviews              (web page with the shared reviews ← ClickHouse)
 #   - demo-spring-boot     (Spring Boot demo with the agent baked in)
 #
 # Build context: repo root.
@@ -61,6 +63,26 @@ CMD ["config=/app/config.cfg"]
 FROM jre-base AS processor
 COPY --from=builder /src/arachna-trace-infra/record-processor-server/target/record-processor-server.jar /app/app.jar
 COPY release/configs/processor.cfg /app/config.cfg
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+CMD ["config=/app/config.cfg"]
+
+# -------------------------------------------------------------------
+# Review server
+# -------------------------------------------------------------------
+FROM jre-base AS reviews
+COPY --from=builder /src/arachna-trace-infra/record-review-server/target/record-review-server.jar /app/app.jar
+COPY release/configs/reviews.cfg /app/config.cfg
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+CMD ["config=/app/config.cfg"]
+
+# -------------------------------------------------------------------
+# Standalone server (all three in one process, no Kafka)
+# -------------------------------------------------------------------
+FROM jre-base AS standalone
+COPY --from=builder /src/arachna-trace-infra/record-standalone-server/target/record-standalone-server.jar /app/app.jar
+COPY release/configs/server.cfg /app/config.cfg
+EXPOSE 8080 8099
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 CMD ["config=/app/config.cfg"]
 

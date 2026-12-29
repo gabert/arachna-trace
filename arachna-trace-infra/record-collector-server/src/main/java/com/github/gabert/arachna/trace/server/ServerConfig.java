@@ -7,7 +7,7 @@ import java.util.Map;
 
 public class ServerConfig {
     private static final int DEFAULT_PORT = 8099;
-    private static final int DEFAULT_MAX_CONTENT_LENGTH = 10 * 1024 * 1024;
+    private static final int DEFAULT_MAX_CONTENT_LENGTH = 64 * 1024 * 1024;
     private static final String DEFAULT_KAFKA_BOOTSTRAP_SERVERS = "localhost:9092";
     private static final String DEFAULT_KAFKA_TOPIC = "arachna-trace-records";
 
@@ -15,6 +15,8 @@ public class ServerConfig {
     private final int maxContentLength;
     private final String kafkaBootstrapServers;
     private final String kafkaTopic;
+    private final Map<String, String> kafkaClientSettings;
+    private final String accessToken;
 
     private ServerConfig(Map<String, String> configMap) {
         this.serverPort = Integer.parseInt(
@@ -25,6 +27,8 @@ public class ServerConfig {
                 "kafka_bootstrap_servers", DEFAULT_KAFKA_BOOTSTRAP_SERVERS);
         this.kafkaTopic = configMap.getOrDefault(
                 "kafka_topic", DEFAULT_KAFKA_TOPIC);
+        this.kafkaClientSettings = ConfigLoader.settingsWithPrefix(configMap, "kafka.");
+        this.accessToken = configMap.getOrDefault("access_token", "");
     }
 
     public int getServerPort() {
@@ -41,6 +45,16 @@ public class ServerConfig {
 
     public String getKafkaTopic() {
         return kafkaTopic;
+    }
+
+    /** Settings of the Kafka client itself, such as {@code security.protocol}. */
+    public Map<String, String> getKafkaClientSettings() {
+        return kafkaClientSettings;
+    }
+
+    /** Token that agents must send, or an empty text when none is required. */
+    public String getAccessToken() {
+        return accessToken;
     }
 
     public static ServerConfig load(String[] args) throws IOException {

@@ -12,13 +12,13 @@
 # What it does, in order:
 #   1. Verify local environment (docker daemon, buildx, repo layout,
 #      and — only when pushing — multi-arch builder + GHCR auth).
-#   2. Build all four images.
+#   2. Build all images.
 #   3. Push to ghcr.io/gabert/arachna-trace-* (or --load locally with --no-push).
 #
 # First-time-per-image-name follow-up (one-shot per package, in GitHub UI):
 #   GitHub → your profile → Packages → click the package → Package settings
 #   → Change visibility → Public. Without this, anonymous `docker pull`
-#   from `docker compose up` fails for users.
+#   fails for users.
 
 set -euo pipefail
 
@@ -59,6 +59,8 @@ BUILDER_NAME="arachna-trace-builder"
 
 # image-name : dockerfile : target (empty = no target)
 IMAGES=(
+    "arachna-trace-reviews:release/Dockerfile:reviews"
+    "arachna-trace-standalone:release/Dockerfile:standalone"
     "arachna-trace-collector:release/Dockerfile:collector"
     "arachna-trace-processor:release/Dockerfile:processor"
     "arachna-trace-demo-spring-boot:release/Dockerfile:demo-spring-boot"
@@ -246,13 +248,7 @@ if [[ "$NO_PUSH" == "yes" ]]; then
     done
     cat <<EOF
 
-To smoke-test the stack against the locally-built images:
-
-  cd release
-  docker compose up
-
-The compose file references the same image names — Docker uses your local
-copies before consulting GHCR.
+To try the company server, see deploy/company/compose.yml.
 
 EOF
     exit 0
@@ -268,14 +264,14 @@ cat <<EOF
 
 If this is the first time you pushed any of these image names, GHCR
 created the package as PRIVATE by default. Anonymous \`docker pull\`
-from \`docker compose up\` will fail until you flip them to public:
+will fail until you flip them to public:
 
   GitHub → your profile → Packages → click each package → Package settings
   → Change visibility → Public
 
 Or via gh CLI:
 
-  for n in arachna-trace-collector arachna-trace-processor \\
+  for n in arachna-trace-reviews arachna-trace-standalone arachna-trace-collector arachna-trace-processor \\
            arachna-trace-demo-spring-boot arachna-trace-clickhouse; do
     gh api -X PATCH /user/packages/container/\$n -f visibility=public
   done

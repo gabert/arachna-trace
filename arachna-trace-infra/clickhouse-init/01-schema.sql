@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS arachna_trace.calls
     duration_ms    Int64                     MATERIALIZED dateDiff('millisecond', ts_in, ts_out),
     signature      LowCardinality(String),
     caller_line    Int32,
-    return_type    Enum8('VOID' = 0, 'VALUE' = 1, 'EXCEPTION' = 2),
+    -- UNFINISHED: the run ended before the call did.
+    return_type    Enum8('VOID' = 0, 'VALUE' = 1, 'EXCEPTION' = 2, 'UNFINISHED' = 3),
     is_exception   Bool                      MATERIALIZED return_type = 'EXCEPTION',
     this_id        Nullable(Int64),
     -- Agent-observation order, monotonic per agent run, gap-free across the
@@ -40,8 +41,7 @@ CREATE TABLE IF NOT EXISTS arachna_trace.calls
     -- to ts_in (with the original ms-resolution ambiguity).
     seq            UInt64 DEFAULT 0,
     -- Retention escape: rows with retain=true survive the TTL DELETE.
-    -- Currently no agent/sink path sets this; flip via external SQL when
-    -- a debugging or audit need warrants long retention.
+    -- The review server sets it when a review is shared.
     retain         Bool DEFAULT false,
     inserted_at    DateTime DEFAULT now(),
 
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS arachna_trace.calls
 )
 ENGINE = MergeTree
 PARTITION BY toYYYYMMDD(ts_in)
-ORDER BY (session_id, request_id, seq, ts_in)
+ORDER BY (agent_run_id, session_id, request_id, seq, ts_in)
 TTL toDateTime(ts_in) + INTERVAL 30 DAY DELETE WHERE NOT retain;
 
 CREATE TABLE IF NOT EXISTS arachna_trace.payloads
@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS arachna_trace.payloads
 )
 ENGINE = MergeTree
 PARTITION BY toYYYYMMDD(ts_in)
-ORDER BY (session_id, request_id, seq, kind, ts_in)
+ORDER BY (agent_run_id, session_id, request_id, seq, kind, ts_in)
 TTL toDateTime(ts_in) + INTERVAL 30 DAY DELETE WHERE NOT retain;
 
 -- ============================================================
@@ -243,3 +243,22 @@ FROM
     FROM arachna_trace.requests
     GROUP BY agent_run_id, session_id, request_id
 );
+
+-- ============================================================
+--  reviews : one row per shared review, with the finished page.
+--    No TTL: a review can still be opened years later.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS arachna_trace.reviews
+(
+    project     String,
+    year        String,
+    name        String,
+    review      String,                 -- id given by the review tool
+    created     String,                 -- ISO 8601, as in facts
+    facts       String,                 -- review.json
+    page        String CODEC(ZSTD(3)),  -- review.html
+    diff        String CODEC(ZSTD(3)),  -- change.diff
+    inserted_at DateTime DEFAULT now()
+)
+ENGINE = MergeTree
+ORDER BY (project, year, name);

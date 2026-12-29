@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.github.gabert</groupId>
+    <artifactId>ArachnaTraceLocal</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <!--
+        Builds what a developer needs on their own computer, with one command:
+
+            mvn install -DskipTests
+
+        Result: arachna-trace-review/target/arachna-review.jar and the agent.
+        It only lists the builds below in their order; they do not depend on
+        this file. The server and the Spring Boot example are not included.
+    -->
+
+    <modules>
+        <module>arachna-trace-shared</module>
+        <module>arachna-trace-agents/jvm</module>
+        <module>arachna-trace-jvm-extensions</module>
+        <module>arachna-trace-review</module>
+        <module>arachna-trace-demos/jvm/demo-plain</module>
+    </modules>
+</project>

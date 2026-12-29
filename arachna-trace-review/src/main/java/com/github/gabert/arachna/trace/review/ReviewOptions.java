@@ -34,6 +34,9 @@ final class ReviewOptions {
             Earlier reviews:
               java -jar arachna-review.jar list
 
+            Share the last review and keep it as evidence, after its code was committed:
+              java -jar arachna-review.jar keep
+
             Options
               --base <commit>       compare with this commit or branch
                                     (default: where your branch left the main branch)
@@ -43,15 +46,28 @@ final class ReviewOptions {
               --title <text>        title of the page
               --old-tests           keep the old tests for the old code
               --once                do not run the old code a second time to find values that always differ
+              --server <address>    store the recordings on the company's server, and share reviews there
+                                    (password: environment variable ARACHNA_PASSWORD)
+                                    (default: everything stays on this computer)
               --trust-build         do not check that the changed modules were built by the command
               --no-open             do not open the page in the browser
 
+            Options of keep
+              --server <address>    share it on the server
+              --evidence <folder>   or keep it in a folder outside of the project, e.g. a git repository
+              --ticket <id>         ticket the change belongs to (default: taken from the branch name)
+              --pull-request <id>   number or address of the pull request
+              --review <name>       another review than the last one; "list" shows the names
+              --without-recordings  leave the complete recordings out of the folder
+
             Defaults can be kept in arachna-review.properties in the project, e.g. scenario=mvn test
+            or server=http://reviews:8080
             Lines starting with "agent." are passed to the agent, e.g. agent.jpa_proxy_resolver=hibernate
             Recordings contain real values in plain text. Use test data only.""";
 
-    private static final Set<String> SWITCHES = Set.of("old-tests", "once", "trust-build", "no-open", "help");
-    private static final Set<String> VALUES = Set.of("scenario", "app", "base", "packages", "project", "copy", "title");
+    private static final Set<String> SWITCHES = Set.of("old-tests", "once", "trust-build", "no-open", "help", "without-recordings");
+    private static final Set<String> VALUES = Set.of("scenario", "app", "base", "packages", "project", "copy", "title",
+            "evidence", "ticket", "pull-request", "review", "server");
 
     private final Map<String, String> given = new HashMap<>();
     private final Properties defaults = new Properties();
@@ -75,6 +91,8 @@ final class ReviewOptions {
         }
         if (given.containsKey("scenario")) defaults.remove("app");
         if (given.containsKey("app")) defaults.remove("scenario");
+        if (given.containsKey("server")) defaults.remove("evidence");
+        if (given.containsKey("evidence")) defaults.remove("server");
     }
 
     boolean isSet(String name) {

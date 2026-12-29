@@ -1,15 +1,9 @@
-# Arachna Trace Demos
+# Example applications
 
-Sample applications with the Arachna Trace agent attached, organised
-by source language.
+Sample programs with the agent attached. Nothing else depends on them.
+[How to run them](https://github.com/gabert/arachna-trace-docs/blob/main/example/README.md).
 
-| Language | Directory |
+| Directory | Content |
 |---|---|
-| JVM | [`jvm/`](jvm/) — `demo-plain` (no framework, ~30 LoC), `demo-spring-boot` (JPA + Spring HTTP sessions) |
-
-Demos exercise the [agent contract](../spec/) end-to-end against the
-[infra pipeline](../arachna-trace-infra/), so they double as living
-integration tests: if a demo's `test-run.sh` produces a non-empty
-trace, the agent is wiring up correctly.
-
-For build / run instructions, see each demo's local README.
+| `jvm/demo-plain` | two classes without a framework; one method changes its argument |
+| `jvm/demo-spring-boot` | a library application with Spring Boot, Hibernate and HTTP sessions |

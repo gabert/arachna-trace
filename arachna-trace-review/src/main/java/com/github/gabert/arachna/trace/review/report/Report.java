@@ -5,12 +5,13 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.gabert.arachna.trace.review.compare.Alignment;
 import com.github.gabert.arachna.trace.review.compare.Alignment.Pair;
+import com.github.gabert.arachna.trace.review.compare.Changes;
 import com.github.gabert.arachna.trace.review.compare.Comparison;
 import com.github.gabert.arachna.trace.review.compare.Row;
 import com.github.gabert.arachna.trace.review.compare.Row.Change;
 import com.github.gabert.arachna.trace.review.recording.Call;
-import com.github.gabert.arachna.trace.review.recording.Values;
 import com.github.gabert.arachna.trace.review.run.OldVersion;
+import com.github.gabert.arachna.trace.review.run.ReviewedCode;
 import com.github.gabert.arachna.trace.review.run.Scenario;
 import com.github.gabert.arachna.trace.review.source.MethodMatches;
 import com.github.gabert.arachna.trace.review.source.MethodSource;
@@ -24,7 +25,6 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,11 +39,9 @@ import java.util.stream.Collectors;
 public final class Report {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final int MAX_TEXT = 240;
-    private static final int MAX_VALUES = 200;
-    private static final int MAX_VALUES_OF_EQUAL_CALL = 20;
-    /** Above this size, calls without any difference are counted but not listed. */
-    private static final int MAX_ROWS_WITH_EQUAL_CALLS = 5_000;
+    /** A browser cannot open a page with all values of very many calls. */
+    private static final int MANY_ROWS = 5_000;
+    private static final int MAX_VALUES_OF_MANY_ROWS = 20;
 
     public String scenario;
     public boolean byHand;
@@ -71,8 +69,8 @@ public final class Report {
         this.subtitle = subtitle;
     }
 
-    public static Report about(String title, String branch, OldVersion.Base base) {
-        String compared = branch + " compared with " + base.name() + " (" + base.commit().substring(0, 7) + ")";
+    public static Report about(String title, ReviewedCode code, OldVersion.Base base) {
+        String compared = code.description() + " compared with " + base.name() + " (" + base.commit().substring(0, 7) + ")";
         String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         return title == null ? new Report("Changes on " + compared, time) : new Report(title, compared + ", " + time);
     }
@@ -155,7 +153,9 @@ public final class Report {
 
     private Set<String> addRows(ObjectNode data) {
         List<Row> rows = comparison.rows;
-        boolean all = rows.size() <= MAX_ROWS_WITH_EQUAL_CALLS;
+        long listed = rows.stream().filter(row -> row.differsInside || row.parent < 0).count();
+        int limit = listed > MANY_ROWS ? MAX_VALUES_OF_MANY_ROWS : Integer.MAX_VALUE;
+        boolean all = rows.size() <= Comparison.MAX_ROWS_WITH_EQUAL_CALLS;
         Set<String> used = new HashSet<>();
         int[] newIndex = new int[rows.size()];
         int[] equalInRoot = new int[rows.size()];
@@ -172,7 +172,7 @@ public final class Report {
             }
             newIndex[i] = target.size();
             used.add(row.key);
-            ObjectNode node = row(row, row.parent < 0 ? -1 : newIndex[row.parent]);
+            ObjectNode node = row(row, row.parent < 0 ? -1 : newIndex[row.parent], limit);
             if (row.unexplained && classStateChanged(row.either().className)) node.put("state", true);
             target.add(node);
         }
@@ -198,7 +198,7 @@ public final class Report {
         if (request != null) request.put("to", data.get("rows").size());
     }
 
-    private ObjectNode row(Row row, int parent) {
+    private ObjectNode row(Row row, int parent, int limit) {
         Call call = row.either();
         ObjectNode node = JSON.createObjectNode();
         node.put("p", parent).put("key", row.key).put("mod", moduleName(call.className)).put("pub", call.isPublic);
@@ -223,8 +223,7 @@ public final class Report {
         if (row.unexplained) node.put("unk", true);
         if (row.moved) node.put("moved", true);
         if (row.hasMissingValues) node.put("missing", true);
-        if (row.caughtError != null) node.put("caught", cut(row.caughtError, 0));
-        int limit = row.differsInside ? MAX_VALUES : MAX_VALUES_OF_EQUAL_CALL;
+        if (row.caughtError != null) node.put("caught", Changes.cut(row.caughtError));
         addChanges(node, "in", row.received, limit);
         addChanges(node, "out", row.left, limit);
         return node;
@@ -238,41 +237,20 @@ public final class Report {
             case VOID -> "";
             case UNFINISHED -> "did not finish";
             case EXCEPTION -> "throws";
-            case VALUE -> call.result() == null || call.result().isValueNode() ? Values.text(call.result()) : "object";
+            case VALUE -> call.resultText();
         };
-        side.put("ret", cut(result, 0));
-        if (call.failed()) side.put("error", cut(call.errorMessage(), 0));
+        side.put("ret", Changes.cut(result));
+        if (call.failed()) side.put("error", Changes.cut(call.errorMessage()));
         return side;
     }
 
-    /** Different values first, then those closest to the top of the object. */
-    private static void addChanges(ObjectNode node, String name, List<Change> changes, int limit) {
-        if (changes.isEmpty()) return;
-        List<Change> sorted = new ArrayList<>(changes);
-        sorted.sort(Comparator.comparing((Change change) -> !change.differs())
-                .thenComparing(change -> change.path().split(" › ").length));
+    private static void addChanges(ObjectNode node, String name, Changes changes, int limit) {
+        if (changes.total() == 0) return;
         ArrayNode list = node.putArray(name);
-        for (Change change : sorted.subList(0, Math.min(limit, sorted.size()))) {
-            int start = change.differs() ? firstDifference(change.before(), change.now()) : 0;
-            list.addArray().add(change.path()).add(cut(change.before(), start)).add(cut(change.now(), start));
-        }
-        if (sorted.size() > limit) node.put(name + "More", sorted.size() - limit);
-        node.put(name + "Diff", sorted.stream().filter(Change::differs).count());
-    }
-
-    private static int firstDifference(String a, String b) {
-        if (a == null || b == null) return 0;
-        int same = 0;
-        while (same < a.length() && same < b.length() && a.charAt(same) == b.charAt(same)) same++;
-        return same;
-    }
-
-    /** Shortens long texts around the place where they differ. */
-    private static String cut(String text, int difference) {
-        if (text == null || text.length() <= MAX_TEXT) return text;
-        int start = Math.min(Math.max(0, difference - 40), text.length() - 1);
-        int end = Math.min(text.length(), start + MAX_TEXT);
-        return (start > 0 ? "…" : "") + text.substring(start, end) + (end < text.length() ? "…" : "");
+        List<Change> shown = changes.shown().subList(0, Math.min(limit, changes.shown().size()));
+        for (Change change : shown) list.addArray().add(change.path()).add(change.before()).add(change.now());
+        if (changes.total() > shown.size()) node.put(name + "More", changes.total() - shown.size());
+        node.put(name + "Diff", changes.different());
     }
 
     /** Lines as [sign, old line number, new line number, text, own methods called there]. */

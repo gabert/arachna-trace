@@ -36,6 +36,21 @@ public final class OldVersion {
         return branch == null || branch.equals("HEAD") ? "the current commit" : branch;
     }
 
+    /**
+     * Where the repository comes from, or its folder when it has no origin.
+     * A login that is part of the address is left out.
+     */
+    public static String addressOf(Path repository) throws IOException, InterruptedException {
+        String address = Shell.git(repository, "remote", "get-url", "origin");
+        return address == null || address.isEmpty() ? repository.getFileName().toString()
+                : address.replaceFirst("(?<=://)[^/@]*@", "");
+    }
+
+    /** The name git knows for the person at this computer, or null. */
+    public static String userOf(Path repository) throws IOException, InterruptedException {
+        return Shell.git(repository, "config", "user.name");
+    }
+
     /** The requested commit, or the point where the current branch left the main branch. */
     public static Base find(Path repository, String requested) throws IOException, InterruptedException {
         if (requested != null) {

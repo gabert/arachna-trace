@@ -2,53 +2,69 @@ package com.github.gabert.arachna.trace.review.recording;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** One recorded method call with everything the agent saw of it. */
+/** One recorded method call. What identifies it is in memory, its values are read from the disk. */
 public final class Call {
 
     public enum Outcome { VOID, VALUE, EXCEPTION, UNFINISHED }
 
+    /** @param key identifies the method, overloads included; matches the source side's key */
+    record Method(String className, String name, List<String> parameterTypes, boolean isPublic, String key) {}
+
+    private static final int MAX_RESULT_TEXT = 1000;
+
     /** Class name as the JVM knows it, e.g. {@code com.acme.Outer$Inner}. */
     public final String className;
     public final String method;
-    /** Simple names of the erased parameter types. */
-    public final List<String> parameterTypes;
     public final boolean isPublic;
     /** Line in the calling method, 0 when unknown. */
     public final int callerLine;
-    public final JsonNode received;
     public final List<Call> children = new ArrayList<>();
 
-    JsonNode receivedAtExit;
-    JsonNode result;
-    Outcome outcome = Outcome.UNFINISHED;
+    private final String key;
+    private final Outcome outcome;
+    private ValueFile file;
+    private long position;
+    private int length;
+    private String summary = "";
+    private String result = "null";
+    private String error;
 
-    private String summary;
-
-    Call(String className, String method, List<String> parameterTypes, boolean isPublic,
-         int callerLine, JsonNode received) {
-        this.className = className;
-        this.method = method;
-        this.parameterTypes = parameterTypes;
-        this.isPublic = isPublic;
+    Call(Method method, int callerLine, Outcome outcome) {
+        this.className = method.className();
+        this.method = method.name();
+        this.isPublic = method.isPublic();
+        this.key = method.key();
         this.callerLine = callerLine;
-        this.received = received;
+        this.outcome = outcome;
+    }
+
+    /** Remembers where the values are, and the few short texts that are needed again and again. */
+    void setValues(ValueFile file, long position, int length, Recorded values) {
+        this.file = file;
+        this.position = position;
+        this.length = length;
+        this.summary = Values.summarize(values.received());
+        if (failed()) error = errorMessage(values.result());
+        else if (outcome == Outcome.VALUE) result = shortText(values.result());
     }
 
     /** Identifies the method, overloads included. Matches the source side's key. */
     public String methodKey() {
-        return className + "." + method + "(" + String.join(",", parameterTypes) + ")";
+        return key;
     }
 
-    /** The parameters in the state in which the method left them. */
-    public JsonNode receivedAtExit() {
-        return receivedAtExit == null ? received : receivedAtExit;
-    }
-
-    public JsonNode result() {
-        return result;
+    /** Reads the recorded values. They are not kept, because all of them together can be too large. */
+    public Recorded values() {
+        try {
+            return Recorded.read(file == null ? new byte[0] : file.read(position, length));
+        } catch (IOException problem) {
+            throw new UncheckedIOException(problem);
+        }
     }
 
     public Outcome outcome() {
@@ -60,13 +76,27 @@ public final class Call {
     }
 
     public String errorMessage() {
-        JsonNode message = result == null ? null : result.get("message");
-        return message == null || message.isNull() ? "without a message" : message.asText();
+        return error == null ? errorMessage(null) : error;
+    }
+
+    /** The returned value for display, shortened if it is very long. */
+    public String resultText() {
+        return result;
     }
 
     /** Short text that tells two calls of one method apart, e.g. a title or an ID. */
     public String argumentSummary() {
-        if (summary == null) summary = Values.summarize(received);
         return summary;
+    }
+
+    private static String errorMessage(JsonNode error) {
+        JsonNode message = error == null ? null : error.get("message");
+        return message == null || message.isNull() ? "without a message" : message.asText();
+    }
+
+    private static String shortText(JsonNode value) {
+        if (value != null && !value.isValueNode()) return "object";
+        String text = Values.text(value);
+        return text.length() > MAX_RESULT_TEXT ? text.substring(0, MAX_RESULT_TEXT) : text;
     }
 }

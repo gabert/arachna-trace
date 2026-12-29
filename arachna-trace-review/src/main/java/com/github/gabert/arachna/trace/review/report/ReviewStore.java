@@ -1,5 +1,8 @@
 package com.github.gabert.arachna.trace.review.report;
 
+import com.github.gabert.arachna.trace.review.run.OldVersion;
+import com.github.gabert.arachna.trace.review.run.ReviewException;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -8,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /** Keeps every review in a folder of its own, outside of the project and of git. */
@@ -44,10 +48,37 @@ public final class ReviewStore {
         try (Stream<Path> folders = Files.list(root)) {
             for (Path folder : folders.sorted(Comparator.reverseOrder()).toList()) {
                 if (!Files.exists(folder.resolve(PAGE))) continue;
-                lines.add(Files.readString(folder.resolve(TITLE)).trim() + "\n    " + folder.resolve(PAGE));
+                lines.add(titleOf(folder) + "\n    " + folder.resolve(PAGE));
             }
         }
         return lines.isEmpty() ? List.of("There are no reviews yet.") : lines;
+    }
+
+    /** The named review, or the last finished one of this project. */
+    public Path find(String name, Path repository, Path project) throws IOException, InterruptedException {
+        if (name != null) {
+            Path folder = root.resolve(name).normalize();
+            if (!root.equals(folder.getParent()) || !Files.exists(folder.resolve(PAGE))) {
+                throw new ReviewException("There is no review " + name + ". \"list\" shows all of them.");
+            }
+            return folder;
+        }
+        String address = OldVersion.addressOf(repository);
+        String place = ReviewFacts.folder(repository, project);
+        if (Files.isDirectory(root)) {
+            try (Stream<Path> folders = Files.list(root)) {
+                for (Path folder : folders.sorted(Comparator.reverseOrder()).toList()) {
+                    if (!Files.exists(folder.resolve(PAGE))) continue;
+                    ReviewFacts facts = ReviewFacts.read(folder);
+                    if (facts != null && address.equals(facts.repository()) && Objects.equals(place, facts.folder())) return folder;
+                }
+            }
+        }
+        throw new ReviewException("There is no review of this project that can be kept. Run one first.");
+    }
+
+    public static String titleOf(Path review) throws IOException {
+        return Files.readString(review.resolve(TITLE)).trim();
     }
 
     /** A review that never got as far as running anything leaves no trace. */

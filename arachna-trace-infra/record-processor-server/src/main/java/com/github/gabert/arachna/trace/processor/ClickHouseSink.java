@@ -49,7 +49,13 @@ import java.util.concurrent.TimeUnit;
  */
 public class ClickHouseSink implements RecordSink {
 
-    private static final int FLUSH_THRESHOLD = 500;
+    private static final int FLUSH_THRESHOLD = 10_000;
+    /** One missing row makes a recording useless; rows stored twice do no harm. */
+    private static final int INSERT_ATTEMPTS = 5;
+    /** Recorded values can be large, so the number of rows alone does not limit the memory. */
+    private static final long FLUSH_THRESHOLD_CHARS = 8 * 1024 * 1024;
+    /** For runs whose end is never announced, for example because the computer was switched off. */
+    private static final long RUN_IDLE_LIMIT_MS = 12 * 60 * 60 * 1000L;
     private static final long FLUSH_INTERVAL_MS = 1000;
     /** Drop a seenSessions entry whose admission age exceeds this; ReplacingMergeTree dedupes any re-emit. */
     private static final long SESSION_TTL_MS = 60 * 60 * 1000L;
@@ -80,11 +86,12 @@ public class ClickHouseSink implements RecordSink {
     private final List<Map<String, Object>> sessionBuffer = new ArrayList<>();
 
     /**
-     * Stateful parser — holds the open-calls map across batches so a request
-     * whose MS and ME land in different Kafka polls still pairs correctly.
-     * All access is via {@link #accept} which is serialized by {@link #lock}.
+     * The runs that are being recorded, each with its own open calls, so that
+     * a call whose start and end arrive in different batches is still paired.
+     * All access is serialized by {@link #lock}.
      */
-    private final RecordParser parser = new RecordParser();
+    private final Map<UUID, OpenRun> openRuns = new HashMap<>();
+    private long payloadChars;
 
     /**
      * Sessions already announced as a row to ClickHouse, mapped to the
@@ -127,12 +134,14 @@ public class ClickHouseSink implements RecordSink {
             // The parser is stateful; serialize parsing and row-buffering under
             // the same lock so its open-calls map mutations are well-ordered
             // with respect to the flusher thread.
-            List<ParsedCall> calls = parser.parse(records);
+            UUID runId = agentRun.agentRunId();
+            OpenRun run = openRuns.computeIfAbsent(runId, id -> new OpenRun());
+            run.lastUsed = System.currentTimeMillis();
+            List<ParsedCall> calls = run.parser.parse(records);
 
             // Authoritative source: transport-layer metadata. Keyed by run id
             // so a run spanning many batches buffers a single row per flush;
             // ReplacingMergeTree collapses re-emits across flushes/restarts.
-            UUID runId = agentRun.agentRunId();
             agentRunBuffer.putIfAbsent(runId, agentRunRow(agentRun));
 
             for (ParsedCall call : calls) {
@@ -144,13 +153,24 @@ public class ClickHouseSink implements RecordSink {
             }
 
             thresholdReached = callBuffer.size() >= FLUSH_THRESHOLD
-                    || payloadBuffer.size() >= FLUSH_THRESHOLD;
+                    || payloadBuffer.size() >= FLUSH_THRESHOLD || payloadChars >= FLUSH_THRESHOLD_CHARS;
         }
         // HTTP inserts happen outside the lock — a slow ClickHouse must not
         // stall the Kafka poll loop's next accept() or the parser.
         if (thresholdReached) {
             flush();
         }
+    }
+
+    @Override
+    public void runEnded(AgentRun agentRun) {
+        synchronized (lock) {
+            OpenRun run = openRuns.remove(agentRun.agentRunId());
+            if (run != null) {
+                for (ParsedCall call : run.parser.unfinished()) addRows(call, agentRun.agentRunId());
+            }
+        }
+        flush();
     }
 
     @Override
@@ -167,6 +187,8 @@ public class ClickHouseSink implements RecordSink {
     private void periodicFlush() {
         synchronized (lock) {
             evictStaleSessions();
+            long cutoff = System.currentTimeMillis() - RUN_IDLE_LIMIT_MS;
+            openRuns.values().removeIf(run -> run.lastUsed < cutoff);
         }
         flush();
     }
@@ -175,16 +197,16 @@ public class ClickHouseSink implements RecordSink {
         Long thisId = c.thisIdRef();
         if (thisId == null && c.thisJson() != null) {
             thisId = extractRootId(c.thisJson());
-            payloadBuffer.add(payloadRow(c, effectiveRunId, "TI", c.thisJson()));
+            addPayload(c, effectiveRunId, "TI", c.thisJson());
         }
         if (c.argsJson() != null) {
-            payloadBuffer.add(payloadRow(c, effectiveRunId, "AR", c.argsJson()));
+            addPayload(c, effectiveRunId, "AR", c.argsJson());
         }
         if (c.argsExitJson() != null) {
-            payloadBuffer.add(payloadRow(c, effectiveRunId, "AX", c.argsExitJson()));
+            addPayload(c, effectiveRunId, "AX", c.argsExitJson());
         }
         if (c.returnJson() != null) {
-            payloadBuffer.add(payloadRow(c, effectiveRunId, "RE", c.returnJson()));
+            addPayload(c, effectiveRunId, "RE", c.returnJson());
         }
 
         Map<String, Object> row = new LinkedHashMap<>();
@@ -195,13 +217,18 @@ public class ClickHouseSink implements RecordSink {
         row.put("request_id", c.requestId());
         row.put("thread_name", nullToEmpty(c.threadName()));
         row.put("ts_in", formatTime(c.tsInMillis()));
-        row.put("ts_out", formatTime(c.tsOutMillis()));
+        row.put("ts_out", formatTime(ParsedCall.UNFINISHED.equals(c.returnType()) ? c.tsInMillis() : c.tsOutMillis()));
         row.put("signature", nullToEmpty(c.signature()));
         row.put("caller_line", c.callerLine());
         row.put("return_type", c.returnType() != null ? c.returnType() : "VOID");
         row.put("this_id", thisId);
         row.put("seq", c.seq());
         callBuffer.add(row);
+    }
+
+    private void addPayload(ParsedCall call, UUID runId, String kind, String json) {
+        payloadBuffer.add(payloadRow(call, runId, kind, json));
+        payloadChars += json.length();
     }
 
     static Map<String, Object> payloadRow(ParsedCall c, UUID effectiveRunId, String kind, String json) {
@@ -266,6 +293,11 @@ public class ClickHouseSink implements RecordSink {
         nextSessionSweepAt = now + SESSION_SWEEP_INTERVAL_MS;
         long cutoff = now - SESSION_TTL_MS;
         seenSessions.entrySet().removeIf(e -> e.getValue() < cutoff);
+    }
+
+    private static final class OpenRun {
+        final RecordParser parser = new RecordParser();
+        long lastUsed;
     }
 
     private record SessionKey(UUID agentRunId, String sessionId) {}
@@ -354,6 +386,7 @@ public class ClickHouseSink implements RecordSink {
             sessionBuffer.clear();
             callBuffer.clear();
             payloadBuffer.clear();
+            payloadChars = 0;
         }
         if (!runs.isEmpty())     postJsonEachRow(insertAgentRunsUri, runs);
         if (!sessions.isEmpty()) postJsonEachRow(insertSessionsUri, sessions);
@@ -367,22 +400,36 @@ public class ClickHouseSink implements RecordSink {
             for (Map<String, Object> row : rows) {
                 body.append(MAPPER.writeValueAsString(row)).append('\n');
             }
-            HttpRequest req = HttpRequest.newBuilder(uri)
+            HttpRequest request = HttpRequest.newBuilder(uri)
                     .timeout(Duration.ofSeconds(30))
                     .header("Authorization", basicAuth)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
                     .build();
-            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() / 100 != 2) {
-                System.err.println("[ArachnaTrace] CH insert " + uri.getPath()
-                        + " failed: HTTP " + resp.statusCode() + " — " + resp.body());
+            for (int attempt = 1; ; attempt++) {
+                String problem = post(request);
+                if (problem == null) return;
+                boolean last = attempt == INSERT_ATTEMPTS;
+                System.err.println("[ArachnaTrace] CH insert " + uri.getPath() + " failed: " + problem
+                        + (last ? " — " + rows.size() + " rows are lost" : " — trying again"));
+                if (last) return;
+                Thread.sleep(attempt * 1000L);
             }
         } catch (IOException e) {
             System.err.println("[ArachnaTrace] CH insert IO error: " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             System.err.println("[ArachnaTrace] CH insert interrupted");
+        }
+    }
+
+    /** Returns what went wrong, or null. */
+    private String post(HttpRequest request) throws InterruptedException {
+        try {
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            return response.statusCode() / 100 == 2 ? null : "HTTP " + response.statusCode() + " — " + response.body();
+        } catch (IOException e) {
+            return String.valueOf(e);
         }
     }
 

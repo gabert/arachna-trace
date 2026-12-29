@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.gabert.arachna.trace.review.recording.Call;
+import com.github.gabert.arachna.trace.review.recording.Recorded;
 import com.github.gabert.arachna.trace.review.recording.Values;
 
 import java.util.ArrayList;
@@ -39,21 +40,21 @@ final class Facts {
     }
 
     static Facts of(Call call) {
-        return of(call, Map.of());
+        return of(call, call.values(), Map.of());
     }
 
     /** @param newNames new names of parameters that were renamed */
-    static Facts of(Call call, Map<String, String> newNames) {
+    static Facts of(Call call, Recorded values, Map<String, String> newNames) {
         if (call == null) return new Facts(Map.of(), Map.of());
-        JsonNode entry = rename(call.received, newNames);
-        JsonNode exit = rename(call.receivedAtExit(), newNames);
+        JsonNode entry = rename(values.received(), newNames);
+        JsonNode exit = rename(values.receivedAtExit(), newNames);
         Map<String, String> received = new LinkedHashMap<>();
         collect(entry, "", received, Map.of());
         Map<String, String> atExit = new LinkedHashMap<>();
         collect(exit, "", atExit, Map.of());
         Map<String, String> left = new LinkedHashMap<>();
         if (call.failed()) left.put(THROWS, call.errorMessage());
-        if (call.outcome() == Call.Outcome.VALUE) collect(call.result(), RETURNS, left, parameterNames(entry));
+        if (call.outcome() == Call.Outcome.VALUE) collect(values.result(), RETURNS, left, parameterNames(entry));
         atExit.forEach((path, value) -> {
             if (!value.equals(received.get(path))) left.put(path, value);
         });
@@ -64,12 +65,12 @@ final class Facts {
     }
 
     /** Parameters that exist on one side only are the same ones under a new name, if their number matches. */
-    static Map<String, String> renamedParameters(Call before, Call now) {
+    static Map<String, String> renamedParameters(Recorded before, Recorded now) {
         if (before == null || now == null) return Map.of();
         List<String> gone = new ArrayList<>();
         List<String> added = new ArrayList<>();
-        before.received.fieldNames().forEachRemaining(name -> { if (!now.received.has(name)) gone.add(name); });
-        now.received.fieldNames().forEachRemaining(name -> { if (!before.received.has(name)) added.add(name); });
+        before.received().fieldNames().forEachRemaining(name -> { if (!now.received().has(name)) gone.add(name); });
+        now.received().fieldNames().forEachRemaining(name -> { if (!before.received().has(name)) added.add(name); });
         if (gone.size() != added.size()) return Map.of();
         Map<String, String> names = new HashMap<>();
         for (int i = 0; i < gone.size(); i++) names.put(gone.get(i), added.get(i));

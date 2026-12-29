@@ -14,7 +14,9 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,7 +28,7 @@ class RecordHandlerTest {
     @Test
     void unknownPathReturnsNotFoundAndDoesNotForward() {
         CapturingForwarder fwd = new CapturingForwarder();
-        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd));
+        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, ""));
 
         ch.writeInbound(post("/wrong-path", new byte[]{1, 2, 3}, Map.of()));
 
@@ -39,7 +41,7 @@ class RecordHandlerTest {
     @Test
     void nonPostMethodReturnsMethodNotAllowedAndDoesNotForward() {
         CapturingForwarder fwd = new CapturingForwarder();
-        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd));
+        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, ""));
 
         FullHttpRequest req = new DefaultFullHttpRequest(
                 HttpVersion.HTTP_1_1, HttpMethod.GET, "/records", Unpooled.EMPTY_BUFFER);
@@ -54,7 +56,7 @@ class RecordHandlerTest {
     @Test
     void postRecordsRespondsOkAndForwardsBodyBytes() {
         CapturingForwarder fwd = new CapturingForwarder();
-        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd));
+        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, ""));
 
         byte[] body = "binary-record-bytes".getBytes(StandardCharsets.UTF_8);
         ch.writeInbound(post("/records", body, Map.of()));
@@ -62,13 +64,15 @@ class RecordHandlerTest {
         FullHttpResponse resp = ch.readOutbound();
         assertEquals(HttpResponseStatus.OK, resp.status());
         assertArrayEquals(body, fwd.lastBody, "body bytes must be forwarded byte-for-byte");
+        assertEquals("close", resp.headers().get(HttpHeaderNames.CONNECTION),
+                "the connection closes after each response, and the agent must know");
         resp.release();
     }
 
     @Test
     void postRecordsForwardsAllSevenAgentRunHeaders() {
         CapturingForwarder fwd = new CapturingForwarder();
-        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd));
+        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, ""));
 
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put(AgentRun.Headers.AGENT_RUN_ID,  "11111111-2222-3333-4444-555555555555");
@@ -91,7 +95,7 @@ class RecordHandlerTest {
     @Test
     void postRecordsOmitsAbsentAgentRunHeadersAndIgnoresUnrelatedOnes() {
         CapturingForwarder fwd = new CapturingForwarder();
-        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd));
+        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, ""));
 
         // Send 2 of the 7 known agent-run headers, plus an unrelated header.
         Map<String, String> reqHeaders = new LinkedHashMap<>();
@@ -113,6 +117,39 @@ class RecordHandlerTest {
                 "absent agent-run headers must not appear with null/empty value");
     }
 
+    @Test
+    void refusedBatchReturnsServiceUnavailableSoThatTheAgentKeepsIt() {
+        CapturingForwarder fwd = new CapturingForwarder();
+        fwd.accepts = false;
+        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, ""));
+
+        ch.writeInbound(post("/records", new byte[]{1}, Map.of()));
+
+        FullHttpResponse resp = ch.readOutbound();
+        assertEquals(HttpResponseStatus.SERVICE_UNAVAILABLE, resp.status());
+        resp.release();
+    }
+
+    @Test
+    void requiredTokenIsCheckedBeforeAnythingIsForwarded() {
+        CapturingForwarder fwd = new CapturingForwarder();
+        Map<HttpResponseStatus, List<Map<String, String>>> expected = Map.of(
+                HttpResponseStatus.UNAUTHORIZED, List.of(Map.of(),
+                        Map.of("Authorization", "Bearer wrong"), Map.of("Authorization", "secret")),
+                HttpResponseStatus.OK, List.of(Map.of("Authorization", "Bearer secret")));
+
+        expected.forEach((status, requests) -> requests.forEach(headers -> {
+            fwd.lastBody = null;
+            EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, "secret"));
+            ch.writeInbound(post("/records", new byte[]{1}, headers));
+
+            FullHttpResponse resp = ch.readOutbound();
+            assertEquals(status, resp.status());
+            assertEquals(status.equals(HttpResponseStatus.OK), fwd.lastBody != null);
+            resp.release();
+        }));
+    }
+
     private static FullHttpRequest post(String uri, byte[] body, Map<String, String> headers) {
         FullHttpRequest req = new DefaultFullHttpRequest(
                 HttpVersion.HTTP_1_1, HttpMethod.POST, uri, Unpooled.wrappedBuffer(body));
@@ -123,14 +160,46 @@ class RecordHandlerTest {
         return req;
     }
 
-    private static final class CapturingForwarder extends KafkaRecordForwarder {
+    @Test
+    void theSenderIsAnsweredOnlyWhenTheBatchIsStored() {
+        CapturingForwarder fwd = new CapturingForwarder();
+        fwd.answer = new CompletableFuture<>();
+        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, ""));
+
+        ch.writeInbound(post("/records", new byte[]{1}, Map.of()));
+        assertNull(ch.readOutbound(), "otherwise the next batch could overtake this one");
+
+        fwd.answer.complete(true);
+        FullHttpResponse resp = ch.readOutbound();
+        assertEquals(HttpResponseStatus.OK, resp.status());
+        resp.release();
+    }
+
+    @Test
+    void aBatchThatKafkaNeverTakesIsNotSentAgain() {
+        CapturingForwarder fwd = new CapturingForwarder();
+        fwd.answer = CompletableFuture.failedFuture(new IllegalArgumentException("too large"));
+        EmbeddedChannel ch = new EmbeddedChannel(new RecordHandler(fwd, ""));
+
+        ch.writeInbound(post("/records", new byte[]{1}, Map.of()));
+
+        FullHttpResponse resp = ch.readOutbound();
+        assertEquals(HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE, resp.status());
+        resp.release();
+    }
+
+    private static final class CapturingForwarder implements RecordForwarder {
+        boolean accepts = true;
+        /** Set to answer later. */
+        CompletableFuture<Boolean> answer;
         byte[] lastBody;
         Map<String, String> lastHeaders;
 
         @Override
-        public void send(byte[] rawRecords, Map<String, String> agentHeaders) {
+        public CompletableFuture<Boolean> send(byte[] rawRecords, Map<String, String> agentHeaders) {
             this.lastBody = rawRecords;
             this.lastHeaders = new LinkedHashMap<>(agentHeaders);
+            return answer != null ? answer : CompletableFuture.completedFuture(accepts);
         }
 
         @Override

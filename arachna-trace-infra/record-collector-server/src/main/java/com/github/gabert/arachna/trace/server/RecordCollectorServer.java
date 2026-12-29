@@ -14,14 +14,18 @@ import java.net.InetSocketAddress;
 
 public class RecordCollectorServer {
     private final ServerConfig config;
-    private final KafkaRecordForwarder forwarder;
+    private final RecordForwarder forwarder;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
     private Channel serverChannel;
 
     public RecordCollectorServer(ServerConfig config) {
+        this(config, new KafkaRecordForwarder(config));
+    }
+
+    public RecordCollectorServer(ServerConfig config, RecordForwarder forwarder) {
         this.config = config;
-        this.forwarder = new KafkaRecordForwarder(config);
+        this.forwarder = forwarder;
     }
 
     public void start() throws InterruptedException {
@@ -37,16 +41,22 @@ public class RecordCollectorServer {
                         ch.pipeline().addLast(
                                 new HttpServerCodec(),
                                 new HttpObjectAggregator(config.getMaxContentLength()),
-                                new RecordHandler(forwarder));
+                                new RecordHandler(forwarder, config.getAccessToken()));
                     }
                 });
 
         serverChannel = bootstrap.bind(config.getServerPort()).sync().channel();
-        System.out.println("RecordCollectorServer started on port " + getPort());
+        System.out.println("RecordCollectorServer started on port " + getPort()
+                + (config.getAccessToken().isEmpty() ? ", no access token required" : ", access token required"));
     }
 
     public int getPort() {
         return ((InetSocketAddress) serverChannel.localAddress()).getPort();
+    }
+
+    /** Blocks until the server has been stopped. */
+    public void awaitStop() throws InterruptedException {
+        serverChannel.closeFuture().sync();
     }
 
     public void stop() {
@@ -69,6 +79,6 @@ public class RecordCollectorServer {
         Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
 
         server.start();
-        server.serverChannel.closeFuture().sync();
+        server.awaitStop();
     }
 }

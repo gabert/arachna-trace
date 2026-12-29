@@ -3,6 +3,7 @@ package com.github.gabert.arachna.trace.review.compare;
 import com.github.gabert.arachna.trace.review.compare.Alignment.Pair;
 import com.github.gabert.arachna.trace.review.compare.Row.Change;
 import com.github.gabert.arachna.trace.review.recording.Call;
+import com.github.gabert.arachna.trace.review.recording.Recorded;
 import com.github.gabert.arachna.trace.review.source.MethodMatches;
 import com.github.gabert.arachna.trace.review.source.MethodSource;
 import com.github.gabert.arachna.trace.review.source.SourceTree;
@@ -24,6 +25,11 @@ import java.util.Set;
  * its input the same, was its result the same.
  */
 public final class Comparison {
+
+    /** Above this size, calls without any difference are counted but not listed. */
+    public static final int MAX_ROWS_WITH_EQUAL_CALLS = 5_000;
+    private static final int MAX_VALUES = 200;
+    private static final int MAX_VALUES_OF_EQUAL_CALL = 20;
 
     /** Rows in calling order; a parent always precedes its children. */
     public final List<Row> rows = new ArrayList<>();
@@ -70,6 +76,7 @@ public final class Comparison {
             compareValues(row);
             addRows(children(pair.before()), children(pair.now()), index);
             conclude(row, rows.subList(index + 1, rows.size()));
+            forgetValuesNotShown(row);
         }
         markMoved(added);
     }
@@ -113,15 +120,17 @@ public final class Comparison {
     }
 
     private void compareValues(Row row) {
-        Facts before = Facts.of(row.before, Facts.renamedParameters(row.before, row.now));
-        Facts now = Facts.of(row.now);
+        Recorded valuesBefore = row.before == null ? null : row.before.values();
+        Recorded valuesNow = row.now == null ? null : row.now.values();
+        Facts before = Facts.of(row.before, valuesBefore, Facts.renamedParameters(valuesBefore, valuesNow));
+        Facts now = Facts.of(row.now, valuesNow, Map.of());
         row.received = changes(row, before.received, now.received);
         row.left = changes(row, before.left, now.left);
         row.hasMissingValues = before.hasMissingValues() || now.hasMissingValues();
         row.differs = !row.onBothSides() || row.isMatched() || row.codeChanged || row.resultDiffers() || row.inputDiffers();
     }
 
-    private List<Change> changes(Row row, Map<String, String> before, Map<String, String> now) {
+    private Changes changes(Row row, Map<String, String> before, Map<String, String> now) {
         Set<String> paths = new LinkedHashSet<>(before.keySet());
         paths.addAll(now.keySet());
         Call call = row.before != null ? row.before : row.now; // noise was learned from the old code
@@ -129,7 +138,7 @@ public final class Comparison {
         for (String path : paths) {
             if (!noise.contains(call, path, before.get(path), now.get(path))) changes.add(new Change(path, before.get(path), now.get(path)));
         }
-        return changes;
+        return Changes.of(changes);
     }
 
     private static List<Call> children(Call call) {
@@ -154,10 +163,10 @@ public final class Comparison {
     /** A list that came in the same order leaves in a different one: that is this method's own doing. */
     private static boolean reorders(Row row) {
         Set<String> differentInput = new HashSet<>();
-        for (Change change : row.received) {
+        for (Change change : row.received.shown()) {
             if (change.differs()) differentInput.add(change.path());
         }
-        return row.left.stream().anyMatch(change -> change.differs() && Facts.isOrder(change.path())
+        return row.left.shown().stream().anyMatch(change -> change.differs() && Facts.isOrder(change.path())
                 && !change.path().startsWith(Facts.RETURNS) && !differentInput.contains(change.path()));
     }
 
@@ -171,6 +180,14 @@ public final class Comparison {
             if (child.failed() && !known.contains(keyOf(child) + child.errorMessage())) return child.errorMessage();
         }
         return null;
+    }
+
+    /** All values of a large recording do not fit into the memory. */
+    private void forgetValuesNotShown(Row row) {
+        boolean listed = row.differsInside || row.parent < 0 || rows.size() <= MAX_ROWS_WITH_EQUAL_CALLS;
+        int limit = row.differsInside ? MAX_VALUES : MAX_VALUES_OF_EQUAL_CALL;
+        row.received = listed ? row.received.shortened(limit) : Changes.NONE;
+        row.left = listed ? row.left.shortened(limit) : Changes.NONE;
     }
 
     private void markMoved(List<Integer> siblings) {

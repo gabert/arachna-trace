@@ -18,6 +18,7 @@ public class HttpDestination implements Destination {
 
     private final HttpClient httpClient;
     private final URI serverUri;
+    private final String token;
     private final int flushThreshold;
     private final int bufferMaxBytes;
     private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -30,6 +31,7 @@ public class HttpDestination implements Destination {
                 config.getOrDefault("http_flush_threshold", String.valueOf(DEFAULT_FLUSH_THRESHOLD)));
         this.bufferMaxBytes = Integer.parseInt(
                 config.getOrDefault("http_buffer_max_bytes", String.valueOf(DEFAULT_BUFFER_MAX_BYTES)));
+        this.token = config.getOrDefault("http_token", "");
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
@@ -79,6 +81,7 @@ public class HttpDestination implements Destination {
                 .timeout(Duration.ofSeconds(10));
 
         applyAgentRunHeaders(builder);
+        if (!token.isEmpty()) builder.header("Authorization", "Bearer " + token);
 
         try {
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());

@@ -58,7 +58,7 @@ class ComparisonTest {
                 call(FILL, empty, "VOID", null, list(book(1, "A", "10.00"))),
                 call(FILL, empty, "VOID", null, list(book(1, "A", "12.00"))));
 
-        Row.Change price = comparison.rows.get(0).left.stream().filter(change -> change.path().endsWith("price")).findFirst().orElseThrow();
+        Row.Change price = comparison.rows.get(0).left.shown().stream().filter(change -> change.path().endsWith("price")).findFirst().orElseThrow();
         assertEquals("10.00", price.before());
         assertEquals("12.00", price.now());
     }
@@ -70,7 +70,7 @@ class ComparisonTest {
         Comparison comparison = compare("return 1;", "return 1;",
                 call(FILL, original, "VOID", null, original), call(FILL, original, "VOID", null, reordered));
 
-        List<Row.Change> differences = comparison.rows.get(0).left.stream().filter(Row.Change::differs).toList();
+        List<Row.Change> differences = comparison.rows.get(0).left.shown().stream().filter(Row.Change::differs).toList();
         assertEquals(1, differences.size());
         assertEquals("books › order", differences.get(0).path());
     }
@@ -134,7 +134,7 @@ class ComparisonTest {
         SourceTree source = source("same", "return 1;");
         Comparison comparison = new Comparison(before.roots(), now.roots(), noise, source, source, MethodMatches.between(source, source, Set.of()));
 
-        assertEquals(List.of("until"), comparison.rows.get(0).received.stream().map(Row.Change::path).toList());
+        assertEquals(List.of("until"), comparison.rows.get(0).received.shown().stream().map(Row.Change::path).toList());
         assertEquals(1, noise.values().size());
     }
 

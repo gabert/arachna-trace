@@ -37,5 +37,9 @@ CLAUDE.md
 TASKS.md
 .claude/
 
-# Local dev-only overrides
-release/compose.uidev.yml
+# Passwords for the deployments
+.env
+secrets.env
+
+# Recordings from the quick start
+/recordings/

@@ -12,6 +12,7 @@
     <modules>
         <module>codec</module>
         <module>renderer</module>
+        <module>processing</module>
         <module>spi</module>
     </modules>
 

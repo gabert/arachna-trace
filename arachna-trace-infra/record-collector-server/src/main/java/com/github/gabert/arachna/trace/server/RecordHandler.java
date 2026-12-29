@@ -10,12 +10,14 @@ import io.netty.handler.codec.http.DefaultFullHttpResponse;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpHeaderNames;
+import io.netty.handler.codec.http.HttpHeaderValues;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpVersion;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,13 +32,18 @@ public class RecordHandler extends SimpleChannelInboundHandler<FullHttpRequest> 
             AgentRun.Headers.CODE_VERSION,
             AgentRun.Headers.ENV,
             AgentRun.Headers.PROCESS_PID,
-            AgentRun.Headers.STARTED_AT_MS
+            AgentRun.Headers.STARTED_AT_MS,
+            AgentRun.Headers.RUN_ENDED
     );
 
-    private final KafkaRecordForwarder forwarder;
+    private final RecordForwarder forwarder;
+    private final byte[] expectedAuthorization;
 
-    public RecordHandler(KafkaRecordForwarder forwarder) {
+    /** @param accessToken token that agents must send; empty when none is required */
+    public RecordHandler(RecordForwarder forwarder, String accessToken) {
         this.forwarder = forwarder;
+        this.expectedAuthorization = accessToken.isEmpty() ? null
+                : ("Bearer " + accessToken).getBytes(StandardCharsets.UTF_8);
     }
 
     @Override
@@ -51,18 +58,35 @@ public class RecordHandler extends SimpleChannelInboundHandler<FullHttpRequest> 
             return;
         }
 
+        if (!isAuthorized(request.headers())) {
+            sendResponse(ctx, HttpResponseStatus.UNAUTHORIZED, "Unauthorized, check http_token");
+            return;
+        }
+
         byte[] body = new byte[request.content().readableBytes()];
         request.content().readBytes(body);
 
-        forwarder.send(body, extractAgentRunHeaders(request.headers()));
-
-        sendResponse(ctx, HttpResponseStatus.OK, "OK");
+        forwarder.send(body, extractAgentRunHeaders(request.headers())).whenComplete((taken, tooLarge) -> {
+            if (tooLarge != null) {
+                sendResponse(ctx, HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE, "Too large");
+            } else if (taken) {
+                sendResponse(ctx, HttpResponseStatus.OK, "OK");
+            } else {
+                sendResponse(ctx, HttpResponseStatus.SERVICE_UNAVAILABLE, "Busy, send again");
+            }
+        });
     }
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         cause.printStackTrace();
         ctx.close();
+    }
+
+    private boolean isAuthorized(HttpHeaders httpHeaders) {
+        if (expectedAuthorization == null) return true;
+        String given = httpHeaders.get(HttpHeaderNames.AUTHORIZATION, "");
+        return MessageDigest.isEqual(expectedAuthorization, given.getBytes(StandardCharsets.UTF_8));
     }
 
     private static Map<String, String> extractAgentRunHeaders(HttpHeaders httpHeaders) {
@@ -82,6 +106,9 @@ public class RecordHandler extends SimpleChannelInboundHandler<FullHttpRequest> 
                 HttpVersion.HTTP_1_1, status, content);
         response.headers().set(HttpHeaderNames.CONTENT_TYPE, "text/plain; charset=UTF-8");
         response.headers().setInt(HttpHeaderNames.CONTENT_LENGTH, content.readableBytes());
+        // Announced, so that the agent does not send its next batch on a
+        // connection that is about to close.
+        response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
         ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
     }
 }

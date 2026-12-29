@@ -19,7 +19,7 @@ import java.util.Map;
  *
  * <p>An unreadable value (a getter that throws, for example) becomes
  * {@code {"__unreadable": true, "reason": "<exception class>"}}, so the call itself
- * is still recorded. See spec/CBOR-ENVELOPE.md section 5c.</p>
+ * is still recorded. See arachna-trace-docs/spec/CBOR-ENVELOPE.md section 5c.</p>
  */
 public final class ValueEncoder {
     private final int maxValueSize;

@@ -18,7 +18,7 @@ class ServerConfigTest {
         ServerConfig config = ServerConfig.load(new String[]{});
 
         assertEquals(8099, config.getServerPort());
-        assertEquals(10 * 1024 * 1024, config.getMaxContentLength());
+        assertEquals(64 * 1024 * 1024, config.getMaxContentLength());
         assertEquals("localhost:9092", config.getKafkaBootstrapServers());
         assertEquals("arachna-trace-records", config.getKafkaTopic());
     }

@@ -12,6 +12,8 @@
     <modules>
         <module>record-collector-server</module>
         <module>record-processor-server</module>
+        <module>record-review-server</module>
+        <module>record-standalone-server</module>
     </modules>
 
     <properties>

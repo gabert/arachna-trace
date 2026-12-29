@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reviews - Arachna Trace</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%231b202a%22/%3E%3Cg transform=%22translate%282 2%29 scale%28.82%29%22%3E%3Cg fill=%22none%22 stroke=%22%23e5e7eb%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 2L2.5 19M12 2V22M12 2L21.5 19%22/%3E%3Cpath d=%22M7.8 9.5Q10.2 9.4 12 11.5Q13.8 9.4 16.2 9.5M4.6 15.2Q9 14.8 12 18Q15 14.8 19.4 15.2%22/%3E%3C/g%3E%3Ccircle cx=%2219.4%22 cy=%2215.2%22 r=%224.4%22 fill=%22%23ff9d5c%22/%3E%3C/g%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--bg:light-dark(#fff,#14161b);--soft:light-dark(#f7f7f8,#1b1e25);--ink:light-dark(#14161b,#eceef2);--mute:light-dark(#565c68,#a7adba);--line:light-dark(#d9dbe0,#343944);--sel:light-dark(#dfe7f8,#263656);--hot:light-dark(#ad4200,#ff9d5c);--del:light-dark(#fdecea,#3d2020);--add:light-dark(#e6f4ea,#1b3525);--link:light-dark(#1d4fb8,#9dbcff)}
+*{box-sizing:border-box;min-width:0}
+body{--g:max(16px,2vw);margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans","Segoe UI",system-ui,sans-serif}
+.brand,main{padding-inline:var(--g)}
+.brand{color-scheme:dark;background:#1b202a;color:#e5e7eb;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:56px;padding-block:6px}
+.brand svg{width:30px;height:30px;flex:none}
+.brand b{font-size:18px;font-weight:600}
+.brand span{color:#a7adba;border-left:1px solid #3f4756;padding-left:12px}
+.brand label{margin-left:auto;color:#a7adba;display:flex;align-items:center;gap:8px}
+.brand select{background:#1b202a;color:#e5e7eb;border-color:#3f4756}
+.brand :focus-visible{outline-color:#9dbcff}
+button,select,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 12px}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--link);outline-offset:-2px}
+[hidden]{display:none!important}
+h1{margin:16px 0 12px;font-size:20px;line-height:1.3;font-weight:600}
+form{display:flex;gap:8px;max-width:640px}
+form input{flex:1}
+p,small{color:var(--mute)}
+small{display:block;font-size:13px}
+a{color:var(--link);text-underline-offset:3px}
+.scroll{overflow-x:auto;padding-bottom:32px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;padding:9px 16px 9px 0;border-bottom:1px solid var(--line);vertical-align:top;font-weight:400;overflow-wrap:anywhere}
+th{color:var(--mute)}
+td:first-child{width:38%}
+td:nth-child(n+5){white-space:nowrap}
+tbody tr:hover{background:var(--soft)}
+</style>
+<script>
+// Runs before the first paint, so that a dark page does not flash white.
+try { document.documentElement.style.colorScheme = localStorage.getItem('arachna-review-theme') || 'light'; } catch { /* storage is off: stay light */ }
+</script>
+</head>
+<body>
+<div class="brand">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#e5e7eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2.5 19M12 2V22M12 2L21.5 19"/><path d="M7.8 9.5Q10.2 9.4 12 11.5Q13.8 9.4 16.2 9.5M4.6 15.2Q9 14.8 12 18Q15 14.8 19.4 15.2"/></g><circle cx="19.4" cy="15.2" r="3.4" fill="#ff9d5c"/></svg>
+  <b>Arachna Trace</b><span>Reviews</span>
+  <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="light dark">Same as system</option></select></label>
+</div>
+<main>
+<h1>Reviews</h1>
+<form action="/"><input type="search" name="q" value="{{search}}" aria-label="Search" placeholder="Ticket, project, branch, commit, name or date"><button>Search</button></form>
+<p>{{summary}}</p>
+<div class="scroll" {{hidden}}><table>
+<thead><tr><th>Review</th><th>Project</th><th>Ticket</th><th>Pull request</th><th>Date</th><th></th></tr></thead>
+<tbody>
+{{rows}}</tbody>
+</table></div>
+</main>
+<script>
+{
+  const theme = document.getElementById('theme');
+  theme.value = document.documentElement.style.colorScheme || 'light';
+  theme.addEventListener('change', () => {
+    document.documentElement.style.colorScheme = theme.value;
+    try { localStorage.setItem('arachna-review-theme', theme.value); } catch { /* applies to this page only */ }
+  });
+}
+</script>
+</body>
+</html>

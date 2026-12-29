@@ -8,7 +8,7 @@ import java.util.UUID;
  * every downstream message.
  *
  * <p>This record is the cross-platform contract defined in
- * {@code spec/TRANSPORT.md}. Every agent in every language MUST emit these
+ * {@code arachna-trace-docs/spec/TRANSPORT.md}. Every agent in every language MUST emit these
  * seven fields under the seven canonical header names. Carrying agent-run
  * identity at the transport layer rather than inside each method-start/end
  * record means the consumer cannot miss it: a delayed, out-of-order, restarted,
@@ -43,6 +43,9 @@ public record AgentRun(
         public static final String ENV             = "X-Arachna-Trace-Env";
         public static final String PROCESS_PID     = "X-Arachna-Trace-Process-Pid";
         public static final String STARTED_AT_MS   = "X-Arachna-Trace-Started-At-Millis";
+
+        /** "true" on the last batch of a run: nothing more will follow, so open calls stay unfinished. */
+        public static final String RUN_ENDED       = "X-Arachna-Trace-Run-Ended";
 
         private Headers() {}
     }

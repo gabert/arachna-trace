@@ -18,6 +18,7 @@ public class ProcessorConfig {
     private final String kafkaBootstrapServers;
     private final String kafkaTopic;
     private final String kafkaGroupId;
+    private final Map<String, String> kafkaClientSettings;
     private final String clickhouseUrl;
     private final String clickhouseDatabase;
     private final String clickhouseUser;
@@ -31,6 +32,7 @@ public class ProcessorConfig {
                 "kafka_topic", DEFAULT_KAFKA_TOPIC);
         this.kafkaGroupId = configMap.getOrDefault(
                 "kafka_group_id", DEFAULT_KAFKA_GROUP_ID);
+        this.kafkaClientSettings = ConfigLoader.settingsWithPrefix(configMap, "kafka.");
         this.clickhouseUrl = configMap.getOrDefault(
                 "clickhouse_url", DEFAULT_CLICKHOUSE_URL);
         this.clickhouseDatabase = configMap.getOrDefault(
@@ -52,6 +54,11 @@ public class ProcessorConfig {
 
     public String getKafkaGroupId() {
         return kafkaGroupId;
+    }
+
+    /** Settings of the Kafka client itself, such as {@code security.protocol}. */
+    public Map<String, String> getKafkaClientSettings() {
+        return kafkaClientSettings;
     }
 
     public String getClickhouseUrl() {

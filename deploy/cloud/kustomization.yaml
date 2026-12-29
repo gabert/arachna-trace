@@ -1,0 +1,45 @@
+# Collector, processor and review server on Kubernetes. Kafka and ClickHouse
+# are not included: use managed services or your own.
+#
+#   1. Create the tables with arachna-trace-infra/clickhouse-init/01-schema.sql
+#      and the Kafka topic arachna-trace-records.
+#   2. Build the images and push them to your registry; set it under "images".
+#   3. Set the addresses in collector.cfg, processor.cfg and reviews.cfg.
+#   4. Copy secrets.env.example to secrets.env and fill it in.
+#   5. kubectl apply -k deploy/cloud
+#   6. Put your ingress with TLS in front of the services "reviews" and
+#      "collector". Allow request bodies of 200 MB.
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: arachna-trace
+
+resources:
+  - namespace.yaml
+  - collector.yaml
+  - processor.yaml
+  - reviews.yaml
+
+images:
+  - name: arachna-trace-collector
+    newName: registry.example.com/arachna-trace-collector
+    newTag: "1"
+  - name: arachna-trace-processor
+    newName: registry.example.com/arachna-trace-processor
+    newTag: "1"
+  - name: arachna-trace-reviews
+    newName: registry.example.com/arachna-trace-reviews
+    newTag: "1"
+
+configMapGenerator:
+  - name: collector
+    files: [collector.cfg]
+  - name: processor
+    files: [processor.cfg]
+  - name: reviews
+    files: [reviews.cfg]
+
+secretGenerator:
+  - name: arachna-trace
+    envs: [secrets.env]

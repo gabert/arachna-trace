@@ -10,10 +10,10 @@
 
 ## An agent for another language
 
-The recording format under [spec/](spec/README.md) is the contract between
+The [recording format](https://github.com/gabert/arachna-trace-docs/blob/main/spec/README.md) is the contract between
 agents and everything that reads recordings. An agent that follows it works
 with the existing server setup without changes there. Start with
-[PORTING-GUIDE.md](spec/PORTING-GUIDE.md); the JVM agent in
+[PORTING-GUIDE.md](https://github.com/gabert/arachna-trace-docs/blob/main/spec/PORTING-GUIDE.md); the JVM agent in
 `arachna-trace-agents/jvm/` is the reference implementation.
 
 ## A resolver for another framework
@@ -33,7 +33,8 @@ Session and JPA proxy resolvers are small plugins for the JVM agent. See
   own language.
 - Comments explain why, not what.
 - Commit messages use the imperative mood.
-- A change of the recording format must be reflected in `spec/`.
+- A change of the recording format or of an option also needs a change in
+  [arachna-trace-docs](https://github.com/gabert/arachna-trace-docs).
 
 ## License
 

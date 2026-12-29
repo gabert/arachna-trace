@@ -1,0 +1,59 @@
+# One server for everyone in the company. It stores the recordings and the
+# shared reviews in ClickHouse and shows the reviews in the browser.
+#
+#   1. Create the file deploy/company/.env with one line. Use letters and digits:
+#          ARACHNA_PASSWORD=choose-one
+#   2. docker compose -f deploy/company/compose.yml up -d --build
+#   3. Open http://your-server:8080
+#
+# The connections are not encrypted: use this inside the company network only.
+
+name: arachna-trace
+
+services:
+
+  # Port 8080 is the web page, port 8099 receives recordings.
+  server:
+    image: arachna-trace-standalone
+    build:
+      context: ../..
+      dockerfile: release/Dockerfile
+      target: standalone
+    restart: unless-stopped
+    command:
+      - config=/app/config.cfg
+      - access_token=${ARACHNA_PASSWORD:?Create deploy/company/.env with ARACHNA_PASSWORD}
+      - clickhouse_password=${ARACHNA_PASSWORD}
+    # Received recordings are written on a normal stop.
+    stop_grace_period: 40s
+    ports:
+      - "8080:8080"
+      - "8099:8099"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+  # Only the server can reach the database.
+  clickhouse:
+    image: arachna-trace-clickhouse
+    build:
+      context: ../..
+      dockerfile: release/Dockerfile.clickhouse
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_PASSWORD: ${ARACHNA_PASSWORD}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  clickhouse-data:

@@ -225,6 +225,24 @@ class HttpDestinationTest {
     }
 
     // ============================================================
+    //  Access token
+    // ============================================================
+
+    @Test
+    void tokenIsSentOnlyWhenConfigured() throws Exception {
+        for (String token : List.of("", "secret")) {
+            HttpDestination dest = newDestination(Map.of("http_server_url", server.url(), "http_token", token));
+            int before = server.requestCount.get();
+            dest.accept(bytes(0, 4));
+            dest.flush();
+
+            assertEquals(before + 1, server.requestCount.get());
+            assertEquals(token.isEmpty() ? null : "Bearer secret", server.lastHeaders.get("authorization"));
+            dest.close();
+        }
+    }
+
+    // ============================================================
     //  Helpers
     // ============================================================
 
