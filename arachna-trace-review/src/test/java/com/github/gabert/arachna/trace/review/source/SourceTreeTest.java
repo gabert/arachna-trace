@@ -1,5 +1,7 @@
 package com.github.gabert.arachna.trace.review.source;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -16,6 +18,16 @@ class SourceTreeTest {
 
     @TempDir
     Path folder;
+
+    @Test
+    void knowsWhatTheAgentDoesNotRecord() {
+        for (String key : List.of("a.C.getName()", "a.C.isOpen()", "a.C.setName(String)", "a.C.<init>(int,int)", "a.C.<fields>", "a.C.toString()")) {
+            assertTrue(SourceTree.isNeverRecorded(key), key);
+        }
+        for (String key : List.of("a.C.settle(String)", "a.C.issue()", "a.C.getaway()", "a.C.setPeriod(int,int)", "a.C.getName(int)", "a.C.run()")) {
+            assertFalse(SourceTree.isNeverRecorded(key), key);
+        }
+    }
 
     @Test
     void findsOverloadsGenericsNestedAndNeighbouringClasses() throws Exception {

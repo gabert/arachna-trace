@@ -109,9 +109,14 @@ final class SourceParser {
 
     /** The agent leaves out constructors, getters, setters and the methods every object has. */
     static boolean isNeverRecorded(String name, int parameters) {
-        return parameters == 0 && (name.startsWith("get") || name.startsWith("is"))
-                || parameters == 1 && name.startsWith("set")
+        return parameters == 0 && (startsWithWord(name, "get") || startsWithWord(name, "is"))
+                || parameters == 1 && startsWithWord(name, "set")
                 || Set.of(FIELDS, CONSTRUCTOR, "toString", "equals", "hashCode").contains(name);
+    }
+
+    /** {@code setName} starts with the word "set", {@code settle} does not. */
+    private static boolean startsWithWord(String name, String word) {
+        return name.startsWith(word) && (name.length() == word.length() || !Character.isLowerCase(name.charAt(word.length())));
     }
 
     private static String shape(CharSequence name, int parameters) {
