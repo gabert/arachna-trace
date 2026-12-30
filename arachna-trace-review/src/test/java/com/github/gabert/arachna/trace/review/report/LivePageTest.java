@@ -68,13 +68,11 @@ class LivePageTest {
 
         report = Report.about(null, new CodeVersion("main", "0000000000", "2026-12-30 09:00"), new CodeVersion("feature", null, "2026-12-30 10:00"));
         report.before = report.now = new Scenario.Run(null, null, 0, 0);
-        report.changed = Set.of();
         report.noise = noise.values();
-        report.matches = matches;
         report.moduleOf = className -> null;
         report.modules = new Modules();
         report.comparison = comparer.compare(List.of());
-        page = new LivePage(report, folder, comparer, runs);
+        page = new LivePage(report, folder, comparer, runs, new CodeReview(folder));
     }
 
     @AfterEach
@@ -138,7 +136,7 @@ class LivePageTest {
         SourceTree source = new SourceTree(folder.resolve("source"));
         try (Recording recording = text.read(folder.resolve("checkpoints"))) {
             report.comparison = new Comparison(recording.roots(), recording.roots(), Noise.byForm(recording, recording), source, source,
-                    report.matches, List.of());
+                    MethodMatches.between(source, source, Set.of()), List.of());
             report.use(new Stored(folder.resolve("run-1"), marked(1002, 1003)), new Stored(folder.resolve("run-2"), marked(1003)));
             assertTrue(report.page(true, List.of()).contains("\"compared\":{\"b\":{\"id\":\"run-1\",\"time\":\"\",\"name\":\"old rules\","
                     + "\"version\":{\"name\":\"main\",\"commit\":\"0000000000\",\"time\":\"2026-12-30 09:00\",\"modules\":{}}},"));
@@ -153,9 +151,7 @@ class LivePageTest {
         Report split = Report.about(null, new CodeVersion("main", "1111111111", ""),
                 new CodeVersion("main", "2222222222", "", Map.of("tariff", new CodeVersion("rates", "3333333333", ""))));
         split.before = split.now = report.before;
-        split.changed = Set.of();
         split.noise = Set.of();
-        split.matches = report.matches;
         split.moduleOf = report.moduleOf;
         split.modules = report.modules;
         split.comparison = report.comparison;

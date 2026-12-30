@@ -11,6 +11,7 @@ import com.github.gabert.arachna.trace.review.compare.Noise;
 import com.github.gabert.arachna.trace.review.recording.Recording;
 import com.github.gabert.arachna.trace.review.run.CodeVersion;
 import com.github.gabert.arachna.trace.review.run.Scenario;
+import com.github.gabert.arachna.trace.review.source.CodeDiff;
 import com.github.gabert.arachna.trace.review.source.MethodMatches;
 import com.github.gabert.arachna.trace.review.source.Modules;
 import com.github.gabert.arachna.trace.review.source.SourceTree;
@@ -100,16 +101,19 @@ class ChangedCodeTest {
             Noise noise = Noise.byForm(before, now);
             Report report = Report.about(null, new CodeVersion("main", null, ""), new CodeVersion("feature", null, ""));
             report.before = report.now = new Scenario.Run(null, null, 0, 0);
-            report.changed = newSource.changedSince(oldSource);
+            Path old = Files.createDirectories(folder.resolve("old"));
+            Path current = Files.createDirectories(folder.resolve("new"));
+            report.codeDiff = CodeDiff.between(old, CodeDiff.filesIn(old), current, CodeDiff.filesIn(current));
+            report.projectModules = newSource.allModules();
             report.noise = noise.values();
-            report.matches = MethodMatches.between(oldSource, newSource, report.changed);
+            MethodMatches matches = MethodMatches.between(oldSource, newSource, newSource.changedSince(oldSource));
             report.moduleOf = className -> moduleOf(className, oldSource, newSource);
-            report.oldModuleOf = oldSource::moduleOf;
             report.modules = new Modules();
-            report.comparison = new Comparison(before.roots(), now.roots(), noise, oldSource, newSource, report.matches);
+            report.comparison = new Comparison(before.roots(), now.roots(), noise, oldSource, newSource, matches);
             String line = report.page(false, List.of()).lines().filter(text -> text.startsWith("const D = ")).findFirst().orElseThrow();
             Map<String, JsonNode> changes = new TreeMap<>();
             for (JsonNode change : new ObjectMapper().readTree(line.substring("const D = ".length())).get("changes")) {
+                if (change.has("around")) continue;
                 changes.put(change.get("cls").asText() + "." + change.get("name").asText(), change);
             }
             return changes;
@@ -124,6 +128,6 @@ class ChangedCodeTest {
     private void write(String module, String type, String members) throws IOException {
         Path file = folder.resolve(module).resolve("src/main/java/a/" + type + ".java");
         Files.createDirectories(file.getParent());
-        Files.writeString(file, "package a; public class " + type + " { " + members + " }");
+        Files.writeString(file, "package a; public class " + type + " {\n" + members.replace("} ", "}\n").replace("; Policy(", ";\nPolicy(") + "\n}\n");
     }
 }

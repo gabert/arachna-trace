@@ -5,6 +5,7 @@ import com.github.gabert.arachna.trace.review.compare.Noise;
 import com.github.gabert.arachna.trace.review.recording.RecordStore;
 import com.github.gabert.arachna.trace.review.recording.RecordedRun;
 import com.github.gabert.arachna.trace.review.recording.Recording;
+import com.github.gabert.arachna.trace.review.report.CodeReview;
 import com.github.gabert.arachna.trace.review.report.Evidence;
 import com.github.gabert.arachna.trace.review.report.LivePage;
 import com.github.gabert.arachna.trace.review.report.Report;
@@ -18,6 +19,7 @@ import com.github.gabert.arachna.trace.review.run.ReviewException;
 import com.github.gabert.arachna.trace.review.run.ReviewedCode;
 import com.github.gabert.arachna.trace.review.run.Scenario;
 import com.github.gabert.arachna.trace.review.run.Snapshot;
+import com.github.gabert.arachna.trace.review.source.CodeDiff;
 import com.github.gabert.arachna.trace.review.source.MethodMatches;
 import com.github.gabert.arachna.trace.review.source.Modules;
 import com.github.gabert.arachna.trace.review.source.SourceTree;
@@ -51,6 +53,7 @@ final class OpenReview implements AutoCloseable {
     private LivePage.Comparer comparer;
     private LivePage live;
     private LivePage.Runs runs;
+    private CodeReview code;
 
     OpenReview(Path folder, Report report) {
         this.folder = folder;
@@ -71,6 +74,7 @@ final class OpenReview implements AutoCloseable {
             SourceTree oldSource = new SourceTree(oldCode);
             SourceTree newSource = new SourceTree(newCode);
             Set<String> changed = newSource.changedSince(oldSource);
+            review.report.codeDiff = CodeDiff.between(oldCode, CodeDiff.filesIn(oldCode), newCode, CodeDiff.filesIn(newCode));
             review.report.scenario = second.command();
             review.report.byHand = second.byHand();
             review.report.before = review.open(before, "before", where);
@@ -139,13 +143,12 @@ final class OpenReview implements AutoCloseable {
     void compare(Recording before, Recording now, Noise noise, Set<String> changed, SourceTree oldSource, SourceTree newSource)
             throws IOException {
         report.damaged = before.damaged() + now.damaged();
-        report.changed = changed;
-        report.matches = MethodMatches.between(oldSource, newSource, changed);
+        MethodMatches matches = MethodMatches.between(oldSource, newSource, changed);
         report.projectModules = newSource.allModules();
+        report.oldModules = oldSource.allModules();
         report.modules = new Modules(newSource, oldSource);
         report.moduleOf = className -> moduleOf(className, oldSource, newSource);
-        report.oldModuleOf = oldSource::moduleOf;
-        comparer = chosen -> new Comparison(before.roots(), now.roots(), noise, oldSource, newSource, report.matches, chosen);
+        comparer = chosen -> new Comparison(before.roots(), now.roots(), noise, oldSource, newSource, matches, chosen);
         report.comparison = comparer.compare(List.of());
         report.noise = noise.values();
     }
@@ -154,6 +157,7 @@ final class OpenReview implements AutoCloseable {
     void describe(String title, Path repository, Path project, ReviewedCode code, OldVersion.Base base, Collection<String> runsOnServer)
             throws IOException, InterruptedException {
         report.repository = repository.getFileName().toString();
+        this.code = new CodeReview(repository);
         report.write(folder);
         new ReviewFacts(folder.getFileName().toString(), title, OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(),
                 OldVersion.userOf(repository), OldVersion.addressOf(repository), ReviewFacts.folder(repository, project),
@@ -171,7 +175,7 @@ final class OpenReview implements AutoCloseable {
 
     /** Address of the page on which names can be changed. */
     URI live() throws IOException {
-        if (live == null) live = new LivePage(report, folder, comparer, runs);
+        if (live == null) live = new LivePage(report, folder, comparer, runs, code);
         return live.address();
     }
 

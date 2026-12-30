@@ -14,7 +14,11 @@ body{--bar:45px;--g:max(16px,2vw);--step:16px;margin:0;background:var(--bg);colo
 .brand{color-scheme:dark;background:#1b202a;color:#e5e7eb;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:56px;padding-block:6px}
 .brand svg{width:30px;height:30px;flex:none}
 .brand b{font-size:18px;font-weight:600}
-.brand span{color:#a7adba;border-left:1px solid #3f4756;padding-left:12px}
+/* Two reviews that do not depend on each other. */
+.brand nav{display:flex;gap:26px;align-self:stretch;margin:-6px 0 -6px 26px}
+.brand nav button{padding:4px 0 0;border:0;border-bottom:4px solid transparent;background:none;color:#a7adba;font-weight:600}
+.brand nav button:hover{color:#fff}
+.brand nav [aria-pressed=true]{color:#fff;border-bottom-color:#9dbcff}
 .brand label{margin-left:auto;color:#a7adba;display:flex;align-items:center;gap:8px}
 .brand select{background:#1b202a;color:#e5e7eb;border-color:#3f4756}
 .brand :focus-visible{outline-color:#9dbcff}
@@ -23,7 +27,8 @@ h1{margin:0;overflow-wrap:anywhere;background:var(--soft);padding:14px var(--g) 
 #overview{border-bottom:22px solid light-dark(#dfe2e8,#090a0d)}
 .unselected #overview{border-bottom:1px solid var(--line)}
 /* The result belongs to the selected sessions: without two of them, or with two others, there is none. */
-.unselected :is(#title,#trust,#pair,.bar,.main,#changes,#foot){display:none}
+.unselected :is(#title,#trust,.bar,.main,#foot){display:none}
+body:not(.code) #code,body.code :is(#title,#overview,.bar,.main,#foot){display:none}
 #trust{margin:0;padding:12px var(--g) 18px;overflow-wrap:anywhere;display:grid;align-content:start;gap:12px}
 #trust dt{font-weight:600}
 #trust dd{margin:0;max-width:80ch}
@@ -40,14 +45,10 @@ h1{margin:0;overflow-wrap:anywhere;background:var(--soft);padding:14px var(--g) 
 button,select{font:inherit;color:inherit;min-height:44px}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--link);outline-offset:-2px}
-/* Heading of the comparison. The controls below it stand over what they belong to: the timeline or the code. */
-#pair{margin:0;padding:14px var(--g) 12px;font-size:18px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
-#pair span{font-weight:400;margin-left:10px}
-.bar{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);background:var(--soft);border-block:1px solid var(--line);font-size:14px}
+/* What is shown of the comparison. */
+.bar{background:var(--soft);border-block:1px solid var(--line);font-size:14px}
 .bar>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:8px var(--g)}
-.bar>div:first-child{border-right:1px solid var(--line)}
 #which{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.bar h3{margin:0;font-size:15px;font-weight:600}
 .bar label{display:flex;align-items:center;gap:8px;cursor:pointer} #which label{cursor:default}
 .bar :is(button,select),.seg button{min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:14px;text-decoration:none}
 .bar :is(button,select):hover:enabled,.seg button:hover{border-color:var(--mute)}
@@ -82,12 +83,12 @@ select{border:1px solid var(--line);border-radius:6px;background:var(--bg);paddi
 .item .more{position:relative;z-index:1;flex:none;min-height:40px;font-size:14px;text-decoration:none}
 .item .more:hover{text-decoration:underline}
 .item [type=text]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;min-height:31px;padding:0 9px;flex:0 1 340px}
-#runs .do{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:14px var(--g) 0}
-#compare{border:1.5px solid var(--link);border-radius:3px;background:none;color:var(--link);font-weight:600;padding:0 22px;min-height:38px}
-#compare:hover{background:var(--link);color:var(--bg)}
-#compare:disabled:hover{background:none;color:var(--link)}
-#compare:disabled{opacity:.6;cursor:default}
-#problem:empty{display:none}
+.do{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:14px var(--g) 0}
+.do button{border:1.5px solid var(--link);border-radius:3px;background:none;color:var(--link);font-weight:600;padding:0 22px;min-height:38px}
+.do button:hover{background:var(--link);color:var(--bg)}
+.do button:disabled:hover{background:none;color:var(--link)}
+.do button:disabled{opacity:.6;cursor:default}
+.do .warn:empty{display:none}
 #runs .note{margin:0;padding:10px var(--g) 12px;font-size:14px;color:var(--mute)}
 .main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}
 #tree{padding:0 0 24px;border-right:1px solid var(--line);min-height:70vh}
@@ -151,12 +152,21 @@ select{border:1px solid var(--line);border-radius:6px;background:var(--bg);paddi
 .title{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;margin-top:14px;padding:6px 0;background:var(--bg)} #pane .title{position:sticky;top:-18px} :is(#pane,.inl) .title h3{margin:0}
 .why{margin:4px 0 14px;max-width:70ch}
 .inl{padding:14px var(--g) 22px;border-bottom:1px solid var(--line)}
-#changes{padding:18px var(--g) 28px;border-bottom:22px solid light-dark(#dfe2e8,#090a0d)}
-#changes>*{max-width:1200px} #changes h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;margin:0;font-size:18px;font-weight:600} #changes .more{font-size:15px;font-weight:400}
+/* The commits stand in a table like the one of the sessions, and the differences follow below the same band. */
+#commits{background:var(--soft);padding-bottom:16px;border-bottom:22px solid light-dark(#dfe2e8,#090a0d)}
+#commits h2{margin:0;padding:12px var(--g) 9px;font-size:15px;font-weight:600} #commits h2 span{margin-left:16px;font-weight:400;font-size:14px;color:var(--mute)}
+#commits .all{display:grid;grid-template-columns:max-content minmax(0,456px) minmax(0,456px) 1fr;border-top:1px solid var(--line)}
+#commits .row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:48px;border-bottom:1px solid var(--line)}
+#commits .row>*{padding:6px 18px} #commits .row>:first-child{padding-left:var(--g)} #commits .row>:not(:first-child){border-left:1px solid var(--line);align-self:stretch;display:flex;align-items:center}
+#commits .row>:nth-child(3){border-right:1px solid var(--line)} #commits .head{min-height:34px;color:var(--mute);font-size:14px} #commits b{font-weight:600}
+#commits select{min-height:34px;width:100%;font-size:14px} #commits code{margin-left:12px;font:13px/1.5 "IBM Plex Mono",Consolas,ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 7px}
+@media(max-width:899px){#commits .all,#commits .row{display:block}#commits .head{display:none}#commits .row>*{display:flex!important;gap:12px;border-inline:0!important;padding:5px var(--g)!important}#commits [data-label]::before{content:attr(data-label);width:44px;color:var(--mute);font-size:14px}}
+#changes{padding:14px var(--g) 28px} #changes:empty{padding:0}
+#changes>*{max-width:1200px} #changes h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;margin:26px 0 0;padding-bottom:4px;font-size:17px;font-weight:600;border-bottom:2px solid var(--line)} #changes h2 span{font-size:14px;font-weight:400;color:var(--mute)}
 .of{margin:18px 0 4px}
 summary{cursor:pointer;padding:7px 0}
-/* All code changes: name, code, recorded calls. */
-.change{display:grid;grid-template-columns:18px minmax(0,1fr) 230px 130px;align-items:baseline;gap:0 10px;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+/* Code diff: name and what happened to it. */
+.change{display:grid;grid-template-columns:18px minmax(0,1fr) 270px;align-items:baseline;gap:0 10px;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .change small{display:block;font-size:13px;color:var(--mute);font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
 .change.names{font-size:13px;color:var(--mute)}
 summary.change{cursor:pointer;list-style:none} summary.change::-webkit-details-marker{display:none}
@@ -164,7 +174,7 @@ summary.change{cursor:pointer;list-style:none} summary.change::-webkit-details-m
 summary.change:hover{background:var(--soft)}
 summary.change::before{content:"▸";color:var(--link)} [open]>summary.change::before{content:"▾"}
 summary~.src{margin:8px 0 14px}
-@media(max-width:560px){.change{grid-template-columns:18px minmax(0,1fr) 90px 80px}.members{margin-left:12px}}
+@media(max-width:560px){.change{grid-template-columns:18px minmax(0,1fr) 110px}.members{margin-left:12px}}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;max-width:1100px;table-layout:fixed}
 th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--line);vertical-align:top;font-weight:400}
@@ -207,7 +217,7 @@ footer summary{padding:0;margin:0 0 6px} footer summary b{font-weight:600} foote
 /* The changed code is as wide as its table, the sessions get the rest. */
 @media(min-width:1800px){#overview{grid-template-columns:minmax(0,1fr) fit-content(50%)}}
 @media(min-width:900px){.bar{position:sticky;top:0;z-index:2}#tree,#pane{position:sticky;top:var(--bar);height:calc(100vh - var(--bar));max-height:none;min-height:0;overflow-y:auto}.pick{scroll-margin-block:48px}}
-@media(max-width:899px){.main,.bar{grid-template-columns:minmax(0,1fr)}.bar h3,.bar>div:last-child{display:none}.bar>div:first-child{border-right:0}.bar :is(button,select),.seg button{min-height:44px}#tree{border-right:0;min-height:0}#pane{display:none}body{--step:12px}}
+@media(max-width:899px){.main{grid-template-columns:minmax(0,1fr)}.bar :is(button,select),.seg button{min-height:44px}#tree{border-right:0;min-height:0}#pane{display:none}body{--step:12px}}
 </style>
 <script>
 // Runs before the first paint, so that a dark page does not flash white.
@@ -217,24 +227,22 @@ try { document.documentElement.style.colorScheme = localStorage.getItem('arachna
 <body>
 <div class="brand">
   <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#e5e7eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2.5 19M12 2V22M12 2L21.5 19"/><path d="M7.8 9.5Q10.2 9.4 12 11.5Q13.8 9.4 16.2 9.5M4.6 15.2Q9 14.8 12 18Q15 14.8 19.4 15.2"/></g><circle cx="19.4" cy="15.2" r="3.4" fill="#ff9d5c"/></svg>
-  <b>Arachna Trace</b><span>Review</span>
+  <b>Arachna Trace</b>
+  <nav aria-label="Review"><button data-view="calls">Execution diff</button><button data-view="code">Code diff</button></nav>
   <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="light dark">Same as system</option></select></label>
 </div>
 <h1 id="title"></h1>
 <div id="overview"><div id="runs"></div><dl id="trust"></dl></div>
-<section id="changes" hidden></section>
-<h2 id="pair"></h2>
 <div class="bar">
   <div>
-    <h3>Execution diff</h3>
     <div class="item" id="which"></div>
     <div class="seg" role="group" aria-label="Calls to list" id="scope"><button data-every="false">Differences</button><button data-every="true">Every call</button></div>
     <label><input type="checkbox" id="public">Public methods only</label>
     <label id="marks"><input type="checkbox">Checkpoints</label>
   </div>
-  <div><h3>Code diff</h3></div>
 </div>
 <div class="main"><div id="tree"></div><div id="pane"></div></div>
+<section id="code"><div id="commits"></div><div id="changes"></div></section>
 <footer id="foot"></footer>
 <script>{
 const D = /*DATA*/null;
@@ -519,7 +527,7 @@ function codeChange(r) {
   if (r.added) return 'new';
   if (r.removed) return 'removed';
   const matched = !r.was ? '' : (r.was.maybe ? 'probably ' : '') + (r.was.name !== r.name ? 'renamed' : r.was.cls !== r.cls || r.was.mod !== r.mod ? 'moved' : 'other parameters');
-  return [matched, r.cc ? 'changed' : r.names ? 'names changed' : ''].filter(Boolean).join(', ');
+  return [matched, r.cc ? 'changed' : r.names ? 'names changed' : r.text ? 'only comments or formatting' : ''].filter(Boolean).join(', ');
 }
 
 /** @param above the row before this one; the module is written only where it changes */
@@ -723,7 +731,7 @@ function detail(i) {
     + table('Arguments', 'in', r) + table(resultTitle(r), 'out', r) + table('Changed objects', 'obj', r);
 }
 
-// ---- All code changes -------------------------------------------------------
+// ---- Code diff --------------------------------------------------------------
 
 /** A long line goes on below its own beginning, and breaks before the next call of a chain. */
 function codeHtml(text) {
@@ -731,36 +739,109 @@ function codeHtml(text) {
   return `<pre style="--in:${indent}ch">${esc(text).replace(/\.(?=[a-zA-Z])/g, '<wbr>.')}</pre>`;
 }
 
-/** Recorded calls in both sessions; a new or removed method has them in one session only. */
-function recordedCalls(c) {
-  if (!c.ran) return '<span class="none">not recorded</span>';
-  if (!c.ran[0] && !c.ran[1]) return 'none';
-  return c.added ? c.ran[1] : c.removed ? c.ran[0] : c.ran.join(' → ');
+/** What the changed lines around the methods are. */
+function aroundName(lines) {
+  const texts = lines.filter(l => l[0] === '-' || l[0] === '+').map(l => l[3].trim());
+  const kind = text => /^import\b/.test(text) ? 'imports' : /^package\b/.test(text) ? 'package' : /^(\/\*|\*|\/\/)/.test(text) ? 'comments' : /^[{}]+$/.test(text) ? '' : 'class header';
+  const found = new Set(texts.map(kind));
+  return ['package', 'imports', 'class header', 'comments'].filter(name => found.has(name)).join(', ') || 'braces';
 }
 
 function changeHtml(c) {
-  const name = { '<init>': 'constructor', '<fields>': 'fields' }[c.name] || c.name, before = was(c);
-  const cells = `<span class="m">${esc(name)}${before ? `<small>${esc(before)}</small>` : ''}</span><span>${codeChange(c)}</span><span>${recordedCalls(c)}</span>`;
-  const lines = c.key ? D.code[c.key].lines : c.lines;
-  return !lines ? `<div class="change"><span></span>${cells}</div>`
-    : `<details><summary class="change">${cells}</summary><div class="src">${lines.map(l => `<div class="l ${l[0] === '-' ? 'd' : l[0] === '+' ? 'a' : ''}"><i>${esc(l[0])}</i>${codeHtml(l[3])}</div>`).join('')}</div></details>`;
+  const name = c.around ? aroundName(c.lines) : c.type ? { '<init>': 'constructor', '<fields>': 'fields' }[c.name] || c.name : c.file, below = [was(c), !c.lines && 'binary file'].filter(Boolean).join(', ');
+  const cells = `<span class="m">${esc(name)}${below ? `<small>${esc(below)}</small>` : ''}</span><span>${codeChange(c)}</span>`;
+  return !c.lines ? `<div class="change"><span></span>${cells}</div>`
+    : `<details><summary class="change">${cells}</summary><div class="src">${c.lines.map(l => `<div class="l ${l[0] === '-' ? 'd' : l[0] === '+' ? 'a' : ''}"><i>${esc(l[0])}</i>${codeHtml(l[3])}</div>`).join('')}</div></details>`;
 }
 
-/** All changes of one class. Of the calls it tells for how many methods there are any, so that one without calls is not lost in a sum. */
-function classHtml(name, changes) {
+/** All changes of one class. */
+function classHtml(changes) {
   const count = (test, word) => { const n = changes.filter(test).length; return n ? `${n} ${word}` : ''; };
   const code = [count(c => c.added, 'new'), count(c => !c.added && !c.removed, 'changed'), count(c => c.removed, 'removed')].filter(Boolean).join(', ');
-  const methods = changes.filter(c => c.ran), ran = methods.filter(c => c.ran[0] || c.ran[1]).length;
-  return `<details><summary class="change"><b class="m">${esc(name)}</b><span>${code}</span><span${methods.length ? '' : ' class="none"'}>${methods.length ? `${ran} of ${many(methods.length, 'method')}` : 'not recorded'}</span></summary><div class="members">${changes.map(changeHtml).join('')}</div></details>`;
+  const order = c => c.around ? 0 : c.name === '<fields>' ? 1 : c.name === '<init>' ? 2 : 3;
+  const sorted = [...changes].sort((x, y) => order(x) - order(y) || (x.name || '').localeCompare(y.name || ''));
+  return `<details><summary class="change"><span><b class="m">${esc(changes[0].cls)}</b>${changes[0].test ? ' <span class="none">test</span>' : ''}</span><span>${code}</span></summary><div class="members">${sorted.map(changeHtml).join('')}</div></details>`;
 }
 
-/** Everything that differs in the code, whether it ran or not. */
+/** A module, or what belongs to none. */
+function groupHtml(changes) {
+  const { mod } = changes[0];
+  const classes = new Map();
+  for (const c of changes) if (c.type) { const key = (c.test ? '1' : '0') + c.cls + ' ' + c.type; classes.set(key, [...(classes.get(key) || []), c]); }
+  return `<section>${mod || C.changes.some(c => c.mod) ? `<p class="of">${mod ? chip(mod) : ''}<span class="none">${many(changes.length, 'change')}${mod ? '' : ' outside of the modules'}</span></p>` : ''}`
+    + [...classes.keys()].sort().map(key => classHtml(classes.get(key))).join('') + changes.filter(c => !c.type).map(changeHtml).join('') + '</section>';
+}
+
+/** The selected commits do not depend on the sessions. A saved page only has the two versions it was made for. */
+const C = { repositories: null, picked: {}, shown: '', changes: [] };
+/** What can be selected in a repository: a branch, or a commit by itself. */
+const choices = r => [...r.branches, ...r.commits];
+const commitText = v => v.name ? `${v.name}  ${v.commit.slice(0, 7)}` : [v.commit.slice(0, 7), v.time, v.text].filter(Boolean).join('  ');
+const pickedCommits = () => Object.fromEntries(C.repositories.map(r => [r.folder, { from: choices(r)[C.picked[r.folder].from].commit, to: choices(r)[C.picked[r.folder].to].commit }]));
+
+async function openCode() {
+  if (!D.live) {
+    C.repositories = D.repositories.length ? D.repositories : [{ folder: '', b: D.compared.b.version, a: D.compared.a.version }];
+    C.changes = D.changes;
+    drawCommits();
+    $('changes').innerHTML = changesHtml();
+    return;
+  }
+  C.repositories = [];
+  $('commits').innerHTML = '<h2>Commits<span>Reading the repositories…</span></h2>';
+  const { text, problem } = await ask('commits', {});
+  if (problem) { C.repositories = null; $('commits').innerHTML = `<h2>Commits</h2><div class="do"><span class="warn" role="alert">${esc(problem)}</span></div>`; return; }
+  C.repositories = JSON.parse(text);
+  for (const r of C.repositories) {
+    const at = v => Math.max(0, choices(r).findIndex(o => o.commit === v.commit && o.name === v.name));
+    C.picked[r.folder] = { from: at(r.from), to: at(r.to) };
+  }
+  drawCommits();
+  compareCommits();
+}
+
+function drawCommits() {
+  const option = (v, i, picked) => `<option value="${i}" ${i === picked ? 'selected' : ''}>${esc(commitText(v))}</option>`;
+  const cell = (r, side, label) => {
+    if (!D.live) return `<span data-label="${label}">${r[side] ? versionHtml(r[side]) : '–'}</span>`;
+    const picked = C.picked[r.folder][side], n = r.branches.length;
+    return `<span data-label="${label}"><select data-folder="${esc(r.folder)}" data-side="${side}" aria-label="${label} in ${esc(nameOfRepository(r.folder))}"><optgroup label="Branches">${r.branches.map((v, i) => option(v, i, picked)).join('')}</optgroup><optgroup label="Commits">${r.commits.map((v, i) => option(v, n + i, picked)).join('')}</optgroup></select></span>`;
+  };
+  const [from, to] = D.live ? ['from', 'to'] : ['b', 'a'];
+  $('commits').innerHTML = `<h2>Commits${D.live ? `<span>Select two ${C.repositories.length > 1 ? 'in each repository' : 'to compare'}.</span>` : ''}</h2><div class="all"><div class="row head"><span>Repository</span><span>From</span><span>To</span></div>`
+    + C.repositories.map(r => `<div class="row"><b>${esc(nameOfRepository(r.folder))}</b>${cell(r, from, 'From')}${cell(r, to, 'To')}</div>`).join('') + '</div>'
+    + (D.live ? '<div class="do"><button id="compare-commits">Compare</button><span id="commit-problem" class="warn" role="alert"></span></div>' : '');
+}
+
+/** The differences belong to the compared commits: with others selected they disappear. */
+function allowCommits() {
+  const shown = JSON.stringify(pickedCommits()) === C.shown;
+  $('changes').hidden = !shown;
+  $('compare-commits').disabled = shown;
+  $('commit-problem').textContent = '';
+}
+
+async function compareCommits() {
+  const wanted = pickedCommits(), fields = [...document.querySelectorAll('#commits :is(select,button)')], message = $('commit-problem');
+  fields.forEach(field => { field.disabled = true; });
+  message.textContent = 'Comparing…';
+  const { text, problem } = await ask('compare-commits', wanted);
+  fields.forEach(field => { field.disabled = false; });
+  if (problem) { message.textContent = problem; return; }
+  const { changes, allModules } = JSON.parse(text);
+  C.changes = changes;
+  C.shown = JSON.stringify(wanted);
+  for (const module of [...allModules, ...changes.map(c => c.mod)]) if (module && !colored.includes(module)) colored.push(module);
+  $('changes').innerHTML = changesHtml();
+  allowCommits();
+}
+
 function changesHtml() {
-  const { b, a } = namesOfTwo(), modules = [...new Set(D.changes.map(c => c.mod))].sort();
-  return `<h2>All code changes<button class="more" data-changes>Hide</button></h2><p class="why">Methods, constructors and fields that differ between "${esc(b)}" and "${esc(a)}". Not listed: tests, files other than Java, imports and the headers of classes. The agent does not record constructors, fields, getters and setters.</p>`
-    + `<div class="change names"><span></span><span>Class</span><span>Code</span><span>Recorded calls</span></div>`
-    + modules.map(mod => { const own = D.changes.filter(c => c.mod === mod); return (mod ? `<p class="of">${chip(mod)}<span class="none">${many(own.length, 'change')}</span></p>` : '') + [...new Set(own.map(c => c.cls))].sort().map(cls => classHtml(cls, own.filter(c => c.cls === cls))).join(''); }).join('')
-    + (D.notBuilt.length ? `<p class="why">The application neither built nor used ${D.notBuilt.length === 1 ? 'this changed module' : 'these changed modules'}: ${esc(list(D.notBuilt))}.</p>` : '');
+  if (!C.changes.length) return '<p class="why">The selected commits have the same code.</p>';
+  const groups = changes => { const found = new Map(); for (const c of changes) { const key = c.mod || '\uffff'; found.set(key, [...(found.get(key) || []), c]); } return [...found.keys()].sort().map(key => groupHtml(found.get(key))).join(''); };
+  const repository = r => { const own = C.changes.filter(c => c.repo === r.folder); return `<h2>${esc(nameOfRepository(r.folder))}<span>${own.length ? many(own.length, 'change') : 'the same code'}</span></h2>${groups(own)}`; };
+  return '<p class="why">Everything that differs, except blank lines and the order of methods in a class.</p>'
+    + '<div class="change names"><span></span><span>Class or file</span><span>Code</span></div>' + C.repositories.map(repository).join('');
 }
 
 // ---- Can the comparison be trusted ------------------------------------------
@@ -776,16 +857,15 @@ function trust() {
   $('title').textContent = D.heading || '';
   $('title').hidden = !D.heading;
 
-  const code = [!total ? 'The compared sessions have the same code.' : `${many(total, 'change')}${count.size > 1 ? ` in ${count.size} modules` : ''}. ${ran ? 'Calls were' : 'No call was'} recorded for ${total === 1 ? 'it' : ran && ran < total ? ran + ' of them' : ran ? 'all of them' : 'them'}.`];
-  $('changes').innerHTML = changesHtml();
-  const all = total ? `<p><button class="more" data-changes aria-expanded="${!$('changes').hidden}">${$('changes').hidden ? 'Show' : 'Hide'} all code changes</button></p>` : '';
+  const code = [!total ? 'The compared sessions have the same code.' : `${many(total, 'change')}${[...count.keys()].filter(Boolean).length > 1 ? ` in ${[...count.keys()].filter(Boolean).length} modules` : ''}. ${ran ? 'Calls were' : 'No call was'} recorded for ${total === 1 ? 'it' : ran && ran < total ? ran + ' of them' : ran ? 'all of them' : 'them'}.`];
   const names = namesOfTwo();
   const version = (own, run) => !own ? `<td class="none">${withoutRepository(run)}</td>` : (({ name, commit }) => `<td><span>${esc(name)}</span> ${commit ? `<code>${esc(commit.slice(0, 7))}</code>` : '<span class="none">not committed</span>'}</td>`)(own);
   // The version belongs to the repository, so it stands there once and not at each module.
   const changesOf = module => count.get(module) || 0, sum = modules => modules.reduce((n, module) => n + changesOf(module), 0);
+  const outside = folder => D.changes.filter(c => !c.mod && (c.repo || '') === folder).length;
   const repositories = D.repositories.length ? `<div class="repos"><table><thead><tr><th>Repository and its modules</th><th>Changes</th><th>${esc(names.b)}</th><th>${esc(names.a)}</th></tr></thead>`
-    + D.repositories.map(({ folder, modules, b, a }) => `<tbody><tr><th scope="rowgroup">${esc(nameOfRepository(folder))}</th><td>${sum(modules)}</td>${version(b, D.compared.b)}${version(a, D.compared.a)}</tr>`
-      + modules.sort((x, y) => changesOf(y) - changesOf(x)).map(name => `<tr class="${changesOf(name) ? '' : 'none'}"><td>${chip(name)}</td><td>${changesOf(name)}</td><td></td><td></td></tr>`).join('') + '</tbody>').join('') + '</table></div>' : '';
+    + D.repositories.map(({ folder, modules, b, a }) => `<tbody><tr><th scope="rowgroup">${esc(nameOfRepository(folder))}</th><td>${sum(modules) + outside(folder)}</td>${version(b, D.compared.b)}${version(a, D.compared.a)}</tr>`
+      + modules.sort((x, y) => changesOf(y) - changesOf(x)).map(name => `<tr class="${changesOf(name) ? '' : 'none'}"><td>${chip(name)}</td><td>${changesOf(name)}</td><td></td><td></td></tr>`).join('') + (outside(folder) ? `<tr><td>outside of the modules</td><td>${outside(folder)}</td><td></td><td></td></tr>` : '') + '</tbody>').join('') + '</table></div>' : '';
   const chips = repositories || [...count.keys()].some(Boolean) && `<p class="chips">${[...count].map(([name, n]) => `<span>${name ? chip(name) : 'top folder '}${n}</span>`).join('')}</p>` || '';
 
   const warnings = [];
@@ -795,11 +875,12 @@ function trust() {
   if (unclear.length) warnings.push(`Not comparable, because the changed code was called with different arguments: ${list(unclear.map(q => 'request ' + numberOf(q.n)), 6)}.`);
   if (onlyOld || onlyNew) warnings.push(`Not compared: ${[onlyOld && `${many(onlyOld, 'request')} only in "${before}"`, onlyNew && `${many(onlyNew, 'request')} only in "${now}"`].filter(Boolean).join(', ')}.`);
   if (D.outside.length) warnings.push(`Not built by the scenario, so both compared sessions used the same copy from outside the project: ${list(D.outside)}. The code shown for ${D.outside.length === 1 ? 'this module' : 'these modules'} may differ from what ran.`);
+  if (D.notBuilt.length) warnings.push(`The application neither built nor used ${D.notBuilt.length === 1 ? 'this changed module' : 'these changed modules'}: ${list(D.notBuilt)}.`);
   if (D.lost) warnings.push(`${many(D.lost, 'call')} could not be recorded completely.`);
 
   $('trust').innerHTML = [['Changed code', code], ['Warning', warnings, true]]
     .filter(([, lines]) => lines.length)
-    .map(([name, lines, warn]) => `<div><dt class="${warn ? 'warn' : ''}">${name}</dt><dd>${lines.map(line => `<p>${esc(line)}</p>`).join('')}${name === 'Changed code' ? chips + all : ''}</dd></div>`).join('');
+    .map(([name, lines, warn]) => `<div><dt class="${warn ? 'warn' : ''}">${name}</dt><dd>${lines.map(line => `<p>${esc(line)}</p>`).join('')}${name === 'Changed code' ? chips : ''}</dd></div>`).join('');
 }
 
 // ---- Drawing and clicking ----------------------------------------------------
@@ -932,7 +1013,6 @@ function draw() {
   $('public').checked = state.publicOnly;
   $('marks').hidden = !hasCheckpoints;
   $('marks').firstChild.checked = state.checkpoints;
-  $('pair').innerHTML = `Comparison<span>${esc(namesOfTwo().b)} → ${esc(namesOfTwo().a)}</span>`;
   drawRequest();
   const rows = view.rows.slice(0, state.limit);
   $('tree').innerHTML = (rows.length ? '' : '<p class="empty">Every call did the same in both sessions.</p>')
@@ -952,12 +1032,12 @@ function pick(i) {
   if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: 'nearest' }); }
 }
 
-/** The list belongs to the whole comparison, so it stands above the calls and not next to a selected one. */
-function toggleChanges() {
-  $('changes').hidden = !$('changes').hidden;
-  trust();
-  document.querySelector('#trust [data-changes]').focus();
-  if (!$('changes').hidden) $('changes').scrollIntoView();
+/** Two reviews: of two sessions, with the code of the selected call, and of two commits. */
+function showView(name) {
+  document.body.classList.toggle('code', name === 'code');
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === name));
+  if ((location.hash === '#code') !== (name === 'code')) history.replaceState(null, '', name === 'code' ? '#code' : location.pathname + location.search);
+  if (name === 'code' && !C.repositories) openCode();
 }
 
 function go(i) {
@@ -976,7 +1056,8 @@ document.addEventListener('click', e => {
   else if (d.save) saveName(d.save);
   else if ('name' in d) { state.naming = d.name; state.problem = ''; drawRuns(); draw(); document.querySelector('.item [type=text]')?.focus(); }
   else if ('limit' in d) { state.limit += ROWS_SHOWN; draw(); }
-  else if ('changes' in d) toggleChanges();
+  else if (d.view) showView(d.view);
+  else if (button.id === 'compare-commits') compareCommits();
   else if (d.line) document.getElementById('line' + d.line).scrollIntoView({ block: 'center' });
   else if (d.go) go(+d.go);
   else if (d.pick) pick(+d.pick);
@@ -1020,6 +1101,7 @@ $('tree').addEventListener('keydown', e => {
 });
 $('public').onchange = e => { state.publicOnly = e.target.checked; draw(); };
 $('marks').onchange = e => { state.checkpoints = e.target.checked; draw(); };
+$('commits').addEventListener('change', e => { C.picked[e.target.dataset.folder][e.target.dataset.side] = +e.target.value; allowCommits(); });
 wide.addEventListener('change', draw);
 $('which').addEventListener('change', e => { if (e.target.id === 'request') { showRequest(+e.target.value); $('request').focus({ preventScroll: true }); } });
 new ResizeObserver(() => document.body.style.setProperty('--bar', document.querySelector('.bar').offsetHeight + 'px')).observe(document.querySelector('.bar'));
@@ -1050,6 +1132,7 @@ if (D.compared) {
 }
 $('foot').hidden = !$('foot').innerHTML;
 trust();
+showView(location.hash === '#code' ? 'code' : 'calls');
 drawRuns();
 draw();
 // All module names are measured once, so that the columns stay in place from request to request.

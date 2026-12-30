@@ -27,8 +27,8 @@ public final class LivePage extends PageServer {
     private final Runs runs;
 
     /** @param runs null when only the two runs of this page are known */
-    public LivePage(Report report, Path folder, Comparer comparer, Runs runs) throws IOException {
-        super(runs);
+    public LivePage(Report report, Path folder, Comparer comparer, Runs runs, CodeReview code) throws IOException {
+        super(runs, code);
         this.report = report;
         this.folder = folder;
         this.comparer = comparer;

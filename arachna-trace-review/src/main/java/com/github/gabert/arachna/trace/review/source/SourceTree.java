@@ -207,7 +207,7 @@ public final class SourceTree {
         });
     }
 
-    private Map<String, MethodSource> methods(Path file) throws IOException {
+    Map<String, MethodSource> methods(Path file) throws IOException {
         if (file == null) return Map.of();
         Map<String, MethodSource> methods = parsed.get(file);
         if (methods == null) {
@@ -225,7 +225,7 @@ public final class SourceTree {
         return key.substring(0, open) + "/" + (parameters.isEmpty() ? 0 : parameters.split(",").length);
     }
 
-    private static boolean sameText(Path a, Path b) throws IOException {
+    static boolean sameText(Path a, Path b) throws IOException {
         if (a == null || b == null) return a == b;
         if (Files.size(a) == Files.size(b) && Files.mismatch(a, b) < 0) return true;
         return Files.readString(a, StandardCharsets.ISO_8859_1).replace("\r\n", "\n")

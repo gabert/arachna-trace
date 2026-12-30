@@ -21,6 +21,7 @@ import com.github.gabert.arachna.trace.review.run.Snapshot;
 import com.github.gabert.arachna.trace.review.server.ReviewClient;
 import com.github.gabert.arachna.trace.review.server.ServerStore;
 import com.github.gabert.arachna.trace.review.server.TemporaryFolder;
+import com.github.gabert.arachna.trace.review.source.CodeDiff;
 import com.github.gabert.arachna.trace.review.source.SourceTree;
 
 import java.io.IOException;
@@ -28,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
@@ -177,11 +179,14 @@ public final class ReviewCli {
                         + ". Use --base to compare with an older commit, for example --base HEAD~1.");
             }
             OldVersion.saveDifference(repository, base, output.resolve("change.diff"));
+            // Before the old version gets the tests and local files of the new one.
+            List<CodeDiff.Change> codeDiff = CodeDiff.between(old, CodeDiff.filesIn(old), repository, Snapshot.files(repository, newSource));
             if (!options.isSet("old-tests")) OldVersion.useCurrentTests(repository, old);
             for (String file : options.list("copy")) OldVersion.copyLocalFile(repository, old, file);
 
             try (OpenReview review = new OpenReview(output, Report.about(options.get("title"),
                     CodeVersion.of(repository, base), CodeVersion.of(repository, code, CodeVersion.now())))) {
+                review.report().codeDiff = codeDiff;
                 recordAndCompare(review, where, project, old.resolve(repository.relativize(project)), old, changed, oldSource, newSource);
                 Report report = review.report();
                 review.describe(options.get("title"), repository, project, code, base, !where.onServer() ? null

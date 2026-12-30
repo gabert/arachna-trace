@@ -93,7 +93,7 @@ public final class OldVersion {
         return Shell.git(repository, "rev-parse", "--verify", "--quiet", requested + "^{commit}");
     }
 
-    private static Base branchPoint(Path repository) throws IOException, InterruptedException {
+    static Base branchPoint(Path repository) throws IOException, InterruptedException {
         String head = Shell.git(repository, "rev-parse", "HEAD");
         if (head == null) throw new ReviewException("The repository in " + repository + " has no commit yet, so there is nothing to compare with.");
         for (String branch : MAIN_BRANCHES) {

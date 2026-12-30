@@ -19,6 +19,8 @@ import com.sun.source.util.Trees;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.StandardLocation;
 import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.net.URI;
@@ -32,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /** Finds the methods of a Java file with the JDK's own parser. Nothing is compiled. */
 final class SourceParser {
@@ -40,11 +43,20 @@ final class SourceParser {
     static final String FIELDS = "<fields>";
     static final String CONSTRUCTOR = "<init>";
 
+    /** Kept from file to file. Without it the parser searches the whole class path again for each one. */
+    private static StandardJavaFileManager noClassPath;
+
     private SourceParser() {}
 
-    static Map<String, MethodSource> parse(Path file) throws IOException {
+    /** One file at a time: a file manager cannot be shared by threads. */
+    static synchronized Map<String, MethodSource> parse(Path file) throws IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) throw new IOException("A JDK is needed to read source code, but this is only a JRE.");
+        if (noClassPath == null) {
+            StandardJavaFileManager files = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8);
+            files.setLocation(StandardLocation.CLASS_PATH, List.of());
+            noClassPath = files;
+        }
         String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).replace("\r\n", "\n");
         JavaFileObject source = new SimpleJavaFileObject(URI.create("string:///Source.java"), JavaFileObject.Kind.SOURCE) {
             @Override
@@ -53,7 +65,7 @@ final class SourceParser {
             }
         };
         // Syntax errors go to the listener: a broken file yields what could be read.
-        JavacTask task = (JavacTask) compiler.getTask(null, null, problem -> { }, List.of("-proc:none"), null, List.of(source));
+        JavacTask task = (JavacTask) compiler.getTask(null, noClassPath, problem -> { }, List.of("-proc:none"), null, List.of(source));
         Map<String, MethodSource> methods = new LinkedHashMap<>();
         for (CompilationUnitTree unit : task.parse()) {
             String prefix = unit.getPackageName() == null ? "" : unit.getPackageName() + ".";
@@ -69,7 +81,7 @@ final class SourceParser {
     private static void addClass(ClassTree type, String className, FileContext context, Map<String, MethodSource> methods) {
         StringBuilder fields = new StringBuilder();
         List<String> fieldLines = new ArrayList<>();
-        int firstField = 0;
+        List<Integer> fieldNumbers = new ArrayList<>();
         int lastLine = 0;
         Set<String> recordable = type.getMembers().stream()
                 .filter(member -> member instanceof MethodTree method && isRecordable(method))
@@ -84,17 +96,17 @@ final class SourceParser {
             } else {
                 MethodSource source = context.source(member, "", Set.of());
                 if (source == null) continue;
-                if (firstField == 0) firstField = source.firstLine();
                 fields.append(source.canonical()).append('\n');
                 // Several fields can share a line, above all those of a record.
                 int known = Math.min(Math.max(0, lastLine - source.firstLine() + 1), source.lines().size());
                 fieldLines.addAll(source.lines().subList(known, source.lines().size()));
+                fieldNumbers.addAll(source.numbers().subList(known, source.lines().size()));
                 lastLine = Math.max(lastLine, source.firstLine() + source.lines().size() - 1);
             }
         }
-        if (firstField > 0) {
+        if (!fieldNumbers.isEmpty()) {
             String key = className + "." + FIELDS;
-            methods.put(key, new MethodSource(key, context.fileName, firstField, fieldLines, fields.toString(),
+            methods.put(key, new MethodSource(key, context.fileName, fieldNumbers, fieldLines, fields.toString(),
                     List.of(), List.of()));
         }
     }
@@ -145,8 +157,9 @@ final class SourceParser {
             int last = (int) map.getLineNumber(end);
             CallFinder calls = new CallFinder(this, recordable);
             tree.accept(calls, null);
-            return new MethodSource(key, fileName, first,
-                    Arrays.asList(lines).subList(first - 1, Math.min(last, lines.length)), tree.toString(),
+            last = Math.min(last, lines.length);
+            return new MethodSource(key, fileName, IntStream.rangeClosed(first, last).boxed().toList(),
+                    Arrays.asList(lines).subList(first - 1, last), tree.toString(),
                     tree instanceof MethodTree method
                             ? method.getParameters().stream().map(parameter -> parameter.getName().toString()).toList() : List.of(),
                     calls.ownCalls);

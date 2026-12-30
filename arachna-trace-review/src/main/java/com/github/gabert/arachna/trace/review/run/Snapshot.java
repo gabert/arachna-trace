@@ -17,15 +17,20 @@ public final class Snapshot {
 
     /** Files known to git and all Java files. Other new files are left out, they can contain passwords. */
     public static void take(Path repository, SourceTree source, Path target) throws IOException, InterruptedException {
-        Set<String> files = new TreeSet<>(source.paths());
-        addTracked(repository, "", files);
-        for (String folder : Repositories.inside(repository)) addTracked(repository.resolve(folder), folder + "/", files);
         Files.createDirectories(target);
-        for (String file : files) {
+        for (String file : files(repository, source)) {
             if (!Files.isRegularFile(repository.resolve(file))) continue;
             Files.createDirectories(target.resolve(file).getParent());
             Files.copy(repository.resolve(file), target.resolve(file), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         }
+    }
+
+    /** The files that {@link #take} copies, relative and with forward slashes. */
+    public static Set<String> files(Path repository, SourceTree source) throws IOException, InterruptedException {
+        Set<String> files = new TreeSet<>(source.paths());
+        addTracked(repository, "", files);
+        for (String folder : Repositories.inside(repository)) addTracked(repository.resolve(folder), folder + "/", files);
+        return files;
     }
 
     private static void addTracked(Path repository, String place, Set<String> files) throws IOException, InterruptedException {

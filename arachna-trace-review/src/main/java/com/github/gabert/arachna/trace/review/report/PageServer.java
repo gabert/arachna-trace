@@ -35,13 +35,15 @@ abstract class PageServer implements AutoCloseable {
     private static final int MAX_NAME = 80;
 
     private final Runs runs;
+    private final CodeReview code;
     private final HttpServer server;
     /** Other programs and web pages cannot guess the address. */
     private final String path = "/" + UUID.randomUUID() + "/";
 
     /** @param runs null when runs can be neither named nor selected */
-    PageServer(Runs runs) throws IOException {
+    PageServer(Runs runs, CodeReview code) throws IOException {
         this.runs = runs;
+        this.code = code;
         this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext(path, this::answer);
     }
@@ -86,6 +88,10 @@ abstract class PageServer implements AutoCloseable {
             } else if (post && action.equals("compare") && runs != null) {
                 JsonNode wanted = JSON.readTree(content);
                 text = runs.compare(wanted.path("before").asText(), wanted.path("now").asText()).toString();
+            } else if (post && action.equals("commits")) {
+                text = code.commits().toString();
+            } else if (post && action.equals("compare-commits")) {
+                text = code.compare(JSON.readTree(content)).toString();
             } else if (!post || !change(action, JSON.readTree(content))) {
                 status = 404;
             }

@@ -4,15 +4,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
 
-/** Where a review starts: only the saved runs. The user selects two of them, and the page of their comparison follows. */
+/** Where a review starts: the saved runs, of which the user selects two, and the commits of the project. */
 public final class SessionsPage extends PageServer {
 
     private final String repository;
     private final Runs runs;
 
     /** @param repository name of the folder with the project's own repository */
-    public SessionsPage(String repository, Runs runs) throws IOException {
-        super(runs);
+    public SessionsPage(String repository, Runs runs, CodeReview code) throws IOException {
+        super(runs, code);
         this.repository = repository;
         this.runs = runs;
         start();

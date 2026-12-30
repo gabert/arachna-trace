@@ -2,6 +2,7 @@ package com.github.gabert.arachna.trace.review;
 
 import com.github.gabert.arachna.trace.review.recording.LiveCalls;
 import com.github.gabert.arachna.trace.review.recording.RecordStore;
+import com.github.gabert.arachna.trace.review.report.CodeReview;
 import com.github.gabert.arachna.trace.review.report.LivePage;
 import com.github.gabert.arachna.trace.review.report.ReviewStore;
 import com.github.gabert.arachna.trace.review.report.RunStore;
@@ -237,7 +238,7 @@ final class Workbench implements AutoCloseable {
 
     /** Address of the page on which the user selects two runs to compare. */
     URI sessionsPage() throws IOException {
-        if (sessions == null) sessions = new SessionsPage(repository.getFileName().toString(), new RunsOnPage());
+        if (sessions == null) sessions = new SessionsPage(repository.getFileName().toString(), new RunsOnPage(), new CodeReview(repository));
         return sessions.address();
     }
 

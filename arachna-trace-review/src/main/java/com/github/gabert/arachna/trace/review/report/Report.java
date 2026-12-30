@@ -1,5 +1,9 @@
 package com.github.gabert.arachna.trace.review.report;
 
+import static com.github.gabert.arachna.trace.review.report.CodeChanges.folderName;
+import static com.github.gabert.arachna.trace.review.report.CodeChanges.repositoryOf;
+import static com.github.gabert.arachna.trace.review.report.CodeChanges.simpleName;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -12,7 +16,7 @@ import com.github.gabert.arachna.trace.review.compare.Row.Change;
 import com.github.gabert.arachna.trace.review.recording.Call;
 import com.github.gabert.arachna.trace.review.run.CodeVersion;
 import com.github.gabert.arachna.trace.review.run.Scenario;
-import com.github.gabert.arachna.trace.review.source.MethodMatches;
+import com.github.gabert.arachna.trace.review.source.CodeDiff;
 import com.github.gabert.arachna.trace.review.source.MethodSource;
 import com.github.gabert.arachna.trace.review.source.Modules;
 import com.github.gabert.arachna.trace.review.source.SourceTree;
@@ -26,7 +30,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -36,6 +39,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Turns a comparison into one self-contained HTML page. */
 public final class Report {
@@ -45,8 +49,6 @@ public final class Report {
     /** A browser cannot open a page with all values of very many calls. */
     private static final int MANY_ROWS = 5_000;
     private static final int MAX_VALUES_OF_MANY_ROWS = 20;
-    /** Of more changed methods without a recorded call only the names are listed. */
-    private static final int MAX_CODE_NOT_RECORDED = 500;
 
     /**
      * @param request number of the first request that started after the checkpoint
@@ -60,7 +62,7 @@ public final class Report {
     public Scenario.Run before;
     public Scenario.Run now;
     public int damaged;
-    public Set<String> changed;
+    public List<CodeDiff.Change> codeDiff = List.of();
     public Set<String> noise;
     /** Modules that ran, but not from this project's sources. */
     public Set<String> modulesFromOutside = Set.of();
@@ -70,15 +72,13 @@ public final class Report {
     public final Choices choices = new Choices();
     private final List<Mark> checkpointsBefore = new ArrayList<>();
     private final List<Mark> checkpointsNow = new ArrayList<>();
-    public MethodMatches matches;
     /** Folders of all modules of the project, so that each keeps its color from review to review. */
     public Set<String> projectModules = Set.of();
+    public Set<String> oldModules = Set.of();
     /** Name of the folder with the project's own repository. */
     public String repository = "";
     /** Folder of the module with the source of a class, or null. Used for calls whose location does not tell the module. */
     public UnaryOperator<String> moduleOf;
-    /** The same in the old version only. */
-    public UnaryOperator<String> oldModuleOf = className -> null;
     public Modules modules;
 
     private final String title;
@@ -154,7 +154,7 @@ public final class Report {
      * @param runs all saved runs, of which any two can be compared; empty when the page shows only its own two
      */
     String page(boolean live, List<ShownRun> runs) throws IOException {
-        return html(data().put("live", live), runs);
+        return html(data(live).put("live", live), runs);
     }
 
     /** The page before two runs are selected: it has the runs and nothing that is compared. */
@@ -176,7 +176,7 @@ public final class Report {
         }
     }
 
-    private ObjectNode data() throws IOException {
+    private ObjectNode data(boolean live) throws IOException {
         ObjectNode data = JSON.createObjectNode();
         data.put("title", title).put("repository", repository).put("byHand", byHand);
         if (ownTitle && !titleFromRuns) data.put("heading", title);
@@ -199,17 +199,15 @@ public final class Report {
         comparison.sources.forEach((key, source) -> {
             if (used.contains(key)) code.set(key, code(source));
         });
-        addChangedCode(data, code);
+        addChangedCode(data, live);
         return data;
     }
 
     /** Which modules belong to which repository, with the version of both runs. Only for projects with several repositories. */
     private void addRepositories(ObjectNode data) {
-        Set<String> folders = new TreeSet<>(versionBefore.modules().keySet());
-        folders.addAll(versionNow.modules().keySet());
+        Set<String> folders = repositories();
         ArrayNode repositories = data.putArray("repositories");
-        if (folders.isEmpty()) return;
-        folders.add("");
+        if (folders.size() == 1) return;
         for (String folder : folders) {
             ObjectNode repository = repositories.addObject().put("folder", folder);
             ArrayNode names = repository.putArray("modules");
@@ -219,60 +217,41 @@ public final class Report {
         }
     }
 
+    /** Folders of all repositories, the project's own is the empty one. */
+    private Set<String> repositories() {
+        Set<String> folders = new TreeSet<>(versionBefore.modules().keySet());
+        folders.addAll(versionNow.modules().keySet());
+        folders.add("");
+        return folders;
+    }
+
     /** Nothing is added when the run did not have this repository. A commit is never shown for a repository it is not in. */
     private static void addVersion(ObjectNode repository, String side, CodeVersion version, String folder) {
         CodeVersion own = folder.isEmpty() ? version : version.modules().get(folder);
         if (own != null) ShownRun.describe(repository.putObject(side), own);
     }
 
-    /** The innermost repository that contains the module. */
-    private static String repositoryOf(String module, Set<String> repositories) {
-        return repositories.stream().filter(folder -> folder.isEmpty() || module.startsWith(folder + "/"))
-                .max(Comparator.comparingInt(String::length)).orElse("");
-    }
-
-    /** Every changed method, constructor and block of fields, whether it ran or not. */
-    private void addChangedCode(ObjectNode data, ObjectNode code) throws IOException {
+    /**
+     * Everything that differs in the code, whether it ran or not. ran: number of recorded calls, old and new.
+     * A saved page has the lines too. A live one gets them for the commits that are selected there.
+     */
+    private void addChangedCode(ObjectNode data, boolean live) {
         Map<String, String> moduleOfClass = new HashMap<>();
         for (Row row : comparison.rows) moduleOfClass.putIfAbsent(row.either().className, moduleName(row.either()));
-        Map<String, String> shown = new HashMap<>();
-        code.fieldNames().forEachRemaining(key -> {
-            Pair<MethodSource> source = comparison.sources.get(key);
-            if (source.now() != null) shown.put(source.now().key(), key);
-            else if (source.before() != null) shown.put(source.before().key(), key);
-        });
         ArrayNode changes = data.putArray("changes");
-        int codeAdded = 0;
-        for (String key : changed) {
-            if (!matches.newKey(key).equals(key)) continue; // listed under its new name
-            Pair<MethodSource> source = shown.containsKey(key) ? comparison.sources.get(shown.get(key)) : comparison.sourceOfChange(key);
-            ObjectNode change = change(key, source, moduleOfClass);
-            if (shown.containsKey(key)) change.put("key", shown.get(key));
-            else if (codeAdded++ < MAX_CODE_NOT_RECORDED) change.set("lines", code(source).get("lines"));
-            changes.add(change);
+        CodeChanges described = new CodeChanges(Stream.concat(projectModules.stream(), oldModules.stream()).toList(), repositories());
+        for (CodeDiff.Change change : codeDiff) {
+            ObjectNode node = described.describe(change);
+            if (live) node.remove("lines");
+            changes.add(node);
+            MethodSource any = change.now() != null ? change.now() : change.before();
+            if (SourceTree.isTest(change.path())) continue;
+            if (moduleOfClass.containsKey(change.className())) node.put("mod", moduleOfClass.get(change.className()));
+            if (any == null) continue;
+            int before = comparison.recordedCalls(change.before(), true);
+            int now = comparison.recordedCalls(change.now(), false);
+            if (before + now > 0 || !SourceTree.isNeverRecorded(any.key())) node.putArray("ran").add(before).add(now);
         }
-    }
-
-    /** The same names as in a row. ran: number of recorded calls, old and new; missing when the agent does not record such code. */
-    private ObjectNode change(String key, Pair<MethodSource> source, Map<String, String> moduleOfClass) {
-        String className = SourceTree.classOf(key);
-        String module = moduleOfClass.containsKey(className) ? moduleOfClass.get(className) : moduleName(className);
-        ObjectNode node = JSON.createObjectNode().put("mod", module).put("cls", simpleName(className)).put("name", SourceTree.nameOf(key));
-        if (source.before() == null) node.put("added", true);
-        else if (source.now() == null) node.put("removed", true);
-        else if (!matches.sameCode(source.before(), source.now())) node.put("cc", true);
-        else if (!SourceTree.sameCode(source.before(), source.now())) node.put("names", true);
-        String oldKey = matches.oldKey(key);
-        String oldFolder = oldModuleOf.apply(SourceTree.classOf(oldKey));
-        boolean otherModule = source.before() != null && source.now() != null && oldFolder != null && !oldFolder.equals(moduleOf.apply(className));
-        if (!oldKey.equals(key) || otherModule) {
-            node.putObject("was").put("name", SourceTree.nameOf(oldKey)).put("cls", simpleName(SourceTree.classOf(oldKey)))
-                    .put("mod", oldFolder == null || oldFolder.isEmpty() ? "" : folderName(oldFolder)).put("maybe", !matches.isCertain(key));
-        }
-        int before = comparison.recordedCalls(source.before(), true);
-        int now = comparison.recordedCalls(source.now(), false);
-        if (before + now > 0 || !SourceTree.isNeverRecorded(key)) node.putArray("ran").add(before).add(now);
-        return node;
     }
 
     /** Name of the module's folder; empty for a project without modules. */
@@ -284,12 +263,6 @@ public final class Report {
     private String moduleName(String className) {
         String folder = moduleOf.apply(className);
         return folder == null || folder.isEmpty() ? "" : folderName(folder);
-    }
-
-    /** "modules/rating-core/" becomes "rating-core". */
-    private static String folderName(String folder) {
-        if (folder.isEmpty()) return "top folder";
-        return folder.substring(folder.lastIndexOf('/', folder.length() - 2) + 1, folder.length() - 1);
     }
 
     private Set<String> addRows(ObjectNode data) {
@@ -367,10 +340,6 @@ public final class Report {
         return JSON.createObjectNode().put("n", position + 1).put("cls", simpleName(call.className))
                 .put("name", call.method).put("arg", call.argumentSummary()).put("seq", call.sequence)
                 .put("time", call.startedAt == 0 ? "" : REQUEST_TIME.format(Instant.ofEpochMilli(call.startedAt)));
-    }
-
-    private static String simpleName(String className) {
-        return className.substring(className.lastIndexOf('.') + 1);
     }
 
     private ObjectNode row(Row row, int parent, int limit) {
@@ -464,7 +433,7 @@ public final class Report {
     private static List<Line> lines(MethodSource source) {
         List<Line> lines = new ArrayList<>();
         if (source == null) return lines;
-        for (int i = 0; i < source.lines().size(); i++) lines.add(new Line(source.firstLine() + i, source.lines().get(i)));
+        for (int i = 0; i < source.lines().size(); i++) lines.add(new Line(source.numbers().get(i), source.lines().get(i)));
         return lines;
     }
 

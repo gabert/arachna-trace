@@ -206,11 +206,6 @@ public final class Comparison {
         return method == null ? 0 : (inOldRun ? callsBefore : callsNow).getOrDefault(method.key(), 0);
     }
 
-    /** Old and new source of a changed method, by its key in the new version. */
-    public Pair<MethodSource> sourceOfChange(String key) throws IOException {
-        return new Pair<>(oldSource.findExactly(matches.oldKey(key)), newSource.findExactly(key));
-    }
-
     private void compareValues(Row row, Recorded valuesBefore, Recorded valuesNow) {
         Map<String, String> newNames = Facts.renamedParameters(valuesBefore, valuesNow);
         Facts before = Facts.of(row.before, valuesBefore, newNames);
