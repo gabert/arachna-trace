@@ -177,7 +177,7 @@ public final class Report {
 
     private ObjectNode data() throws IOException {
         ObjectNode data = JSON.createObjectNode();
-        data.put("title", title).put("repository", repository).put("time", time).put("byHand", byHand);
+        data.put("title", title).put("repository", repository).put("byHand", byHand);
         if (ownTitle && !titleFromRuns) data.put("heading", title);
         ObjectNode compared = data.putObject("compared");
         compared.set("b", runBefore.data());
@@ -455,10 +455,6 @@ public final class Report {
                     .add(line.text.substring(Math.min(indent, line.text.length())));
             ownCalls(pair.now() != null ? source.now() : source.before(), line.number).forEach(entry.addArray()::add);
         }
-        Set<String> getters = new TreeSet<>();
-        if (source.before() != null) getters.addAll(source.before().getters());
-        if (source.now() != null) getters.addAll(source.now().getters());
-        getters.forEach(node.putArray("getters")::add);
         return node;
     }
 

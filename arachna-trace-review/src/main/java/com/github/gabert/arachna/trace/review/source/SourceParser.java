@@ -31,7 +31,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /** Finds the methods of a Java file with the JDK's own parser. Nothing is compiled. */
@@ -92,7 +91,7 @@ final class SourceParser {
         if (firstField > 0) {
             String key = className + "." + FIELDS;
             methods.put(key, new MethodSource(key, context.fileName, firstField, fieldLines, fields.toString(),
-                    List.of(), List.of(), Set.of()));
+                    List.of(), List.of()));
         }
     }
 
@@ -137,7 +136,7 @@ final class SourceParser {
                     Arrays.asList(lines).subList(first - 1, Math.min(last, lines.length)), tree.toString(),
                     tree instanceof MethodTree method
                             ? method.getParameters().stream().map(parameter -> parameter.getName().toString()).toList() : List.of(),
-                    calls.ownCalls, calls.getters);
+                    calls.ownCalls);
         }
 
         int endLine(Tree tree) {
@@ -149,7 +148,6 @@ final class SourceParser {
     private static final class CallFinder extends TreeScanner<Void, Void> {
 
         final List<MethodSource.OwnCall> ownCalls = new ArrayList<>();
-        final Set<String> getters = new TreeSet<>();
         private final FileContext context;
         private final Set<String> recordable;
         private int deferred;
@@ -167,7 +165,6 @@ final class SourceParser {
                     || target instanceof MemberSelectTree select && select.getExpression().toString().equals("this");
             String name = target instanceof MemberSelectTree select
                     ? select.getIdentifier().toString() : target.toString();
-            if (arguments == 0 && name.matches("(get|is)[A-Z].*")) getters.add(name);
             if (own && deferred == 0 && recordable.contains(shape(name, arguments))) {
                 ownCalls.add(new MethodSource.OwnCall(context.endLine(target), name));
             }

@@ -75,7 +75,6 @@ class SourceTreeTest {
 
         assertEquals(List.of(new MethodSource.OwnCall(4, "isOld"), new MethodSource.OwnCall(5, "old"),
                 new MethodSource.OwnCall(6, "later")), run.ownCalls());
-        assertEquals(Set.of("getSize", "getYear"), run.getters());
     }
 
     @Test

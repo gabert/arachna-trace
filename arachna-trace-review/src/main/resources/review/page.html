@@ -19,14 +19,15 @@ body{--bar:45px;--g:max(16px,2vw);--step:16px;margin:0;background:var(--bg);colo
 .brand select{background:#1b202a;color:#e5e7eb;border-color:#3f4756}
 .brand :focus-visible{outline-color:#9dbcff}
 h1{margin:0;overflow-wrap:anywhere;background:var(--soft);padding:14px var(--g) 12px;border-bottom:1px solid var(--line);font-size:20px;line-height:1.3;font-weight:600}
-#overview{border-bottom:1px solid var(--line)}
+/* The band ends the part about the sessions. The bar below it belongs to the comparison. */
+#overview{border-bottom:22px solid light-dark(#dfe2e8,#090a0d)}
+.unselected #overview{border-bottom:1px solid var(--line)}
 /* The result belongs to the selected sessions: without two of them, or with two others, there is none. */
-.unselected :is(#title,#trust,.bar,.main,#outside,#foot){display:none}
+.unselected :is(#title,#trust,#pair,.bar,.main,#outside,#foot){display:none}
 #trust{margin:0;padding:12px var(--g) 18px;overflow-wrap:anywhere;display:grid;align-content:start;gap:12px}
 #trust dt{font-weight:600}
 #trust dd{margin:0;max-width:80ch}
 #trust dd p{color:inherit;margin:0}
-#trust dd .terms{margin-top:8px;font-size:14px;color:var(--mute)} .terms b{font-weight:600}
 [hidden]{display:none!important}
 #trust dd:has(.repos){max-width:none}
 .repos{margin:4px 0;max-height:420px;overflow:auto;overflow-wrap:normal} .repos table{table-layout:auto;width:auto;font-size:14px} .repos th,.repos td{padding:3px 18px 3px 0;white-space:nowrap;vertical-align:middle}
@@ -39,25 +40,28 @@ h1{margin:0;overflow-wrap:anywhere;background:var(--soft);padding:14px var(--g) 
 button,select{font:inherit;color:inherit;min-height:44px}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--link);outline-offset:-2px}
-.bar{display:flex;flex-wrap:wrap;gap:0 26px;align-items:stretch;padding-inline:var(--g);background:var(--bg);border-bottom:1px solid var(--line)}
-.bar button{border:0;border-radius:0;background:none;padding:0}
-#steps{display:flex;flex-wrap:wrap;gap:0 24px;margin-left:auto}
-.bar>*,#steps>*{display:flex;align-items:center;min-height:44px}
-.bar h2{margin:0;font-size:16px;font-weight:600;gap:8px}
-.bar h2 span{font-weight:400;color:var(--mute)}
-.bar label{gap:9px;cursor:pointer}
-.bar .item{gap:0 14px} .bar .item label{cursor:default} #request{min-height:34px;max-width:min(100%,520px);font-variant-numeric:tabular-nums}
+/* Heading of the comparison. The controls below it stand over what they belong to: the timeline or the code. */
+#pair{margin:0;padding:14px var(--g) 12px;font-size:18px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
+#pair span{font-weight:400;margin-left:10px}
+.bar{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);background:var(--soft);border-block:1px solid var(--line);font-size:14px}
+.bar>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:8px var(--g)}
+.bar>div:first-child{border-right:1px solid var(--line)}
+#which{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bar label{display:flex;align-items:center;gap:8px;cursor:pointer} #which label{cursor:default}
+.bar :is(button,select),.seg button{min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:14px;text-decoration:none}
+.bar :is(button,select):hover:enabled,.seg button:hover{border-color:var(--mute)}
+#which .more{min-height:32px} #which .more:hover{text-decoration:none} #which [type=text]{min-height:32px;border-radius:6px;width:200px;flex:0 1 auto}
+#request{max-width:min(100%,520px);font-variant-numeric:tabular-nums}
+#steps{font-variant-numeric:tabular-nums}
+#steps{gap:8px} #steps>span{margin-left:12px}
+#steps button:disabled{color:var(--mute);opacity:.6;cursor:default}
 .bar input{appearance:none;width:14px;height:14px;margin:0;border:1.5px solid var(--mute);border-radius:2px;background:var(--bg)}
 .bar input:checked{border-color:var(--link);background:linear-gradient(var(--bg),var(--bg)) center/6px 6px no-repeat var(--link)}
 select{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px;max-width:min(100%,560px)}
-.seg{gap:20px}
-.seg button{align-self:stretch;color:var(--mute)}
-.seg button:hover{color:var(--ink)}
-.seg [aria-pressed=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px var(--link)}
-#steps{font-variant-numeric:tabular-nums}
-#steps button{color:var(--link)}
-#steps button:disabled{color:var(--mute);opacity:.65;cursor:default}
-#steps:empty{display:none}
+/* One of several: the buttons are joined, the chosen one is filled. */
+.seg{display:flex}
+.seg button{border-radius:0;margin-left:-1px} .seg button:first-child{border-radius:6px 0 0 6px;margin-left:0} .seg button:last-child{border-radius:0 6px 6px 0}
+.seg [aria-pressed=true]{position:relative;background:var(--sel);border-color:var(--link);font-weight:600}
 .more{border:0;background:none;color:var(--link);text-decoration:underline;padding:0;text-underline-offset:3px;text-align:left}
 #runs{padding-bottom:16px;background:var(--soft)}
 #runs h2 span{font-weight:400;font-size:14px;color:var(--mute)}
@@ -135,8 +139,7 @@ select{border:1px solid var(--line);border-radius:6px;background:var(--bg);paddi
 #pane h3,.inl h3{font-size:15px;font-weight:600;margin:20px 0 6px}
 .why{margin:4px 0 14px;max-width:70ch}
 .inl{padding:14px var(--g) 22px;border-bottom:1px solid var(--line)}
-.tabs{display:flex;flex-wrap:wrap;gap:0 24px;margin:-18px 0 18px;border-bottom:1px solid var(--line)}
-.tabs button{border:0;border-radius:0;background:none;padding:0}
+.tabs{flex-wrap:wrap;margin:0 0 18px}
 #outside h2{margin:0;font-size:16px;font-weight:600}
 #outside:not(:empty){padding:18px var(--g) 28px;border-top:6px solid var(--soft)}
 .of{margin:18px 0 4px}
@@ -161,6 +164,8 @@ td.hot{font-weight:600}
 .l>span{padding:0 12px 0 28px;overflow-wrap:anywhere;font-size:14px;color:var(--mute)}
 .l .note{padding:2px 8px;border:1px solid color-mix(in srgb,var(--link) 55%,var(--sel));border-radius:4px;background:var(--sel);color:var(--ink);box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .l .note .one,.l .note .hot,.l .note .other{font:600 14px/26px "IBM Plex Mono",Consolas,ui-monospace,monospace} .l .note s{text-decoration:none} .l .note small{font-size:13px;font-weight:400;color:var(--mute)}
+/* A line that ran several times: one row for each call, below the line. */
+.l>span:has(.calls){flex-basis:100%;padding-left:30px} .l .calls{display:inline-block;vertical-align:top;max-width:100%} .l .calls>span{display:block} .l .calls button{min-width:8ch;text-align:left}
 .l span button{min-height:26px;border:0;background:none;padding:0;color:var(--link);text-decoration:underline;text-underline-offset:3px}
 .l span b{color:var(--ink);font-weight:600} .l span b.hot{color:var(--hot)}
 footer{padding-block:14px 32px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
@@ -169,13 +174,15 @@ footer summary{padding:0;margin:0 0 6px} footer summary b{font-weight:600} foote
 .empty{padding:20px var(--g);color:var(--mute);margin:0}
 @media(max-width:899px){#runs .who{display:contents} #runs .head{display:none} #runs .item{flex-wrap:wrap;padding-block:4px}}
 /* The sessions stay where they are, only the repositories scroll next to them. */
-@media(min-width:900px){#runs .all{display:grid;grid-template-columns:repeat(5,max-content) repeat(var(--columns),max-content) 1fr}#runs .item b{max-width:340px}#runs .item{grid-column:1/-1;display:grid;grid-template-columns:subgrid;gap:0;padding:0}#runs .who{grid-column:span 5;display:grid;grid-template-columns:subgrid;align-items:center;align-self:stretch;position:sticky;left:0;z-index:1;padding-left:var(--g);background:inherit}#runs .who>*,#runs label>*{margin-right:18px}#runs .item.naming{display:flex;gap:18px;padding-left:var(--g)}#runs .who label{display:contents}#runs .who>button{justify-self:start;margin-right:28px}#runs .of{display:none}#runs .head{position:sticky;top:0;z-index:2}#runs :is(.code,.head .two){grid-column:span 2}#runs .head .two{white-space:nowrap;margin-right:28px}#runs .code{display:grid;grid-template-columns:subgrid;gap:0;margin-right:28px;white-space:nowrap;cursor:pointer}#runs .code code{justify-self:start;margin-left:12px}#runs .code .none:last-child:not(:nth-child(2)){margin-left:12px}#runs .code .away{grid-column:span 2}}
+@media(min-width:900px){#runs .all{display:grid;grid-template-columns:repeat(5,max-content) repeat(var(--columns),max-content) 1fr}#runs .item b{max-width:340px}#runs .item{grid-column:1/-1;display:grid;grid-template-columns:subgrid;gap:0;padding:0}#runs .who{grid-column:span 5;display:grid;grid-template-columns:subgrid;align-items:center;align-self:stretch;position:sticky;left:0;z-index:1;padding-left:var(--g);background:inherit}#runs .who>*,#runs label>*{margin-right:18px}#runs .item.naming{display:flex;gap:18px;padding-left:var(--g)}#runs .who label{display:contents}#runs .who>button{justify-self:start;margin-right:28px}#runs .of{display:none}#runs .head{position:sticky;top:0;z-index:2}#runs :is(.code,.head .two){grid-column:span 2}#runs .head .two{white-space:nowrap;display:flex;align-items:center}#runs .code{display:grid;grid-template-columns:subgrid;gap:0;white-space:nowrap;cursor:pointer}#runs .code code{justify-self:start;margin-left:12px}#runs .code .none:last-child:not(:nth-child(2)){margin-left:12px}#runs .code .away{grid-column:span 2}}
+/* Lines show which branch and commit belong to one repository. */
+@media(min-width:900px){#runs :is(.code,.head .two){align-self:stretch;border-left:1px solid var(--line);padding-inline:18px} #runs :is(.code,.head .two):last-child{border-right:1px solid var(--line)} #runs .who>button{margin-right:18px}}
 .repos :is(th,td):nth-child(n+3){white-space:normal} .repos td span:not(.mod){margin-right:6px}
 @media(min-width:1600px){#overview{display:grid;grid-template-columns:fit-content(62%) minmax(0,1fr)}#trust{border-left:1px solid var(--line)}}
-/* The changed code always has two sessions, so its width is known and the result fits next to it. */
-@media(min-width:2200px){#overview{grid-template-columns:fit-content(55%) minmax(0,1fr)}#trust{grid-template-columns:fit-content(900px) minmax(300px,1fr);grid-template-rows:auto 1fr;column-gap:48px}#trust>div:first-child{grid-row:1/span 2}}
+/* The changed code is as wide as its table, the sessions get the rest. */
+@media(min-width:1800px){#overview{grid-template-columns:minmax(0,1fr) fit-content(50%)}}
 @media(min-width:900px){.bar{position:sticky;top:0;z-index:2}#tree,#pane{position:sticky;top:var(--bar);height:calc(100vh - var(--bar));max-height:none;min-height:0;overflow-y:auto}.pick{scroll-margin-block:48px}}
-@media(max-width:899px){#steps{margin-left:0}.main{grid-template-columns:minmax(0,1fr)}#tree{border-right:0;min-height:0}#pane{display:none}body{--step:12px}}
+@media(max-width:899px){.main,.bar{grid-template-columns:minmax(0,1fr)}.bar>div:first-child{border-right:0}.bar :is(button,select),.seg button{min-height:44px}#tree{border-right:0;min-height:0}#pane{display:none}body{--step:12px}}
 </style>
 <script>
 // Runs before the first paint, so that a dark page does not flash white.
@@ -190,12 +197,14 @@ try { document.documentElement.style.colorScheme = localStorage.getItem('arachna
 </div>
 <h1 id="title"></h1>
 <div id="overview"><div id="runs"></div><dl id="trust"></dl></div>
+<h2 id="pair"></h2>
 <div class="bar">
-  <h2 id="pair"></h2>
-  <div class="item" id="which"></div>
-  <div class="seg" role="group" aria-label="Calls to list" id="scope"><button data-every="false">Differences</button><button data-every="true">Every call</button></div>
-  <label><input type="checkbox" id="public">Public methods only</label>
-  <label id="marks"><input type="checkbox">Checkpoints</label>
+  <div>
+    <div class="item" id="which"></div>
+    <div class="seg" role="group" aria-label="Calls to list" id="scope"><button data-every="false">Differences</button><button data-every="true">Every call</button></div>
+    <label><input type="checkbox" id="public">Public methods only</label>
+    <label id="marks"><input type="checkbox">Checkpoints</label>
+  </div>
   <div id="steps"></div>
 </div>
 <div class="main"><div id="tree"></div><div id="pane"></div></div>
@@ -395,7 +404,7 @@ function threads() {
 }
 
 /**
- * Two results can only be compared when the input was the same. The exception is a list
+ * Two results can only be compared when the arguments were the same. The exception is a list
  * that came in one order and left in another: that is this method's own doing.
  */
 const comparable = r => !r.inp || !!r.start;
@@ -405,14 +414,14 @@ const comparable = r => !r.inp || !!r.start;
 const isWebPage = text => /<\/?(html|body|head|div|p|h[1-6]|span|table|tr|td|ul|li)\b[^<]*>/i.test(text || '');
 const inTree = text => isWebPage(text) ? 'web page' : text;
 
-/** What a call received instead: the first difference in its input. A value that became an object is one difference, not one per field. */
+/** The first difference in the arguments of a call. A value that became an object is one difference, not one per field. */
 function received(r) {
   const differing = (r.in || []).filter(c => c[1] !== c[2]);
-  if (!differing.length) return 'other input';
+  if (!differing.length) return 'other arguments';
   const [path, before, now] = differing[0], fields = differing.filter(c => c[0].startsWith(path + ' › ')).length, rest = r.inDiff - 1 - fields;
   const text = v => v == null ? (fields ? 'an object' : 'not set') : isWebPage(v) ? 'web page' : v.length > 40 ? v.slice(0, 39) + '…' : v;
   const what = isOrder(path) ? `${lastStep(path.slice(0, -8)) || 'list'} in another order` : `${lastStep(path)} ${text(before)} → ${text(now)}`;
-  return `received ${what}${rest > 0 ? ` and ${rest} more` : ''}`;
+  return `argument ${what}${rest > 0 ? ` and ${rest} more` : ''}`;
 }
 
 /**
@@ -518,14 +527,14 @@ function why(i) {
   if (!r.b) return `This ${r.added ? 'method exists' : 'call exists'} ${esc(onlyIn('a'))}.${r.added ? '' : ' The method itself exists in both.'}`;
   if (!r.a) return `This ${r.removed ? 'method exists' : 'call exists'} ${esc(onlyIn('b'))}.${r.removed ? '' : ' The method itself exists in both.'}`;
   const same = r.names ? 'Only names changed in the code' : 'Same code', different = r.outDiff ? 'the result is different' : 'an object that it changed is different';
-  if (r.unk) return `${same} and same input, but ${different}. The cause was not recorded. ` + (r.state ? 'Fields or constructors of this class changed, which may be the cause.' : 'It can be the database, a static field, the time, or a field of the object itself.');
-  if (r.start && r.missing) return 'The code changed and the result is different. Some values could not be recorded, so it is not certain that the input was the same.';
-  if (r.start) return r.inp ? 'The code changed. It also received different input, so not every difference below is its own.' : `The code changed. It received the same input, but ${different}.`;
+  if (r.unk) return `${same} and same arguments, but ${different}. The cause was not recorded. ` + (r.state ? 'Fields or constructors of this class changed, which may be the cause.' : 'It can be the database, a static field, the time, or a field of the object itself.');
+  if (r.start && r.missing) return 'The code changed and the result is different. Some values could not be recorded, so it is not certain that the arguments were the same.';
+  if (r.start) return r.inp ? 'The code changed. The arguments are different too, so not every difference below is its own.' : `The code changed. The arguments are the same, but ${different}.`;
   if (r.may && !r.inp) return 'The code changed, and a method it calls gives a different result too. Whether this method adds to the difference cannot be told from this call. Below, differences start in ' + inner.filter(j => R[j].start).slice(0, 6).map(link).join(', ') + '.';
-  if (r.may) return 'The code changed, but it also received different input. The two results cannot be compared, so this call does not show whether the change matters.';
-  if (inner.length) return r.res ? `${same}${r.inp ? ', different input' : ''}, different result.` : 'The result is the same. Inside, differences start in ' + inner.slice(0, 6).map(link).join(', ') + (inner.length > 6 ? ` and ${inner.length - 6} more` : '') + '.';
+  if (r.may) return 'The code changed, but the arguments are different too. The two results cannot be compared, so this call does not show whether the change matters.';
+  if (inner.length) return r.res ? `${same}${r.inp ? ', different arguments' : ''}, different result.` : 'The result is the same. Inside, differences start in ' + inner.slice(0, 6).map(link).join(', ') + (inner.length > 6 ? ` and ${inner.length - 6} more` : '') + '.';
   if (r.cc) return 'The code changed. The result in this call is the same.';
-  if (r.res) return same + ', but it received different input. The two results cannot be compared; a different one is to be expected.';
+  if (r.res) return same + ', but different arguments. The two results cannot be compared; a different one is to be expected.';
   if (r.was && !kids[i].some(j => R[j].tree)) return 'Only the name or place changed. The code and the result are the same.';
   return r.tree ? 'Same result. Something inside ran differently.' : 'Nothing changed here.';
 }
@@ -648,10 +657,10 @@ function notesHtml(i, line, onlyDifferent) {
     const wanted = ran.map((call, n) => ({ ...call, n })).filter(call => call.differs || !onlyDifferent && call.n < 3), listed = wanted.slice(0, 6), rest = (onlyDifferent ? wanted.length : ran.length) - listed.length;
     if (!listed.length) continue;
     notes.push(ran.length === 1 ? `call ${open(ran[0].j, callText(name, code))}${ran[0].result}`
-      : `${esc(callText(name, code))}: ${listed.map(({ j, result, n }) => open(j, 'call ' + (n + 1)) + result).join(', ')}${rest ? ` and ${rest} more` : ''}`);
+      : `<span>${esc(callText(name, code))} <small>${many(ran.length, 'call')}</small></span>${listed.map(({ j, result, n }) => `<span>${open(j, 'call ' + (n + 1))}${result}</span>`).join('')}${rest ? `<span><small>and ${rest} more</small></span>` : ''}`);
   }
   if (!onlyDifferent && (sign !== '+' && R[i].b || sign !== '-' && R[i].a)) for (const name of own) if (!calls.has(name) && didNotRun(i, name, sign)) notes.push(`${esc(callText(name, code))} did not run`);
-  return notes.length ? `<span>${notes.map(note => `<span class="note">${note}</span>`).join(' ')}</span>` : '';
+  return notes.length ? `<span>${notes.map(note => `<span class="note${note.startsWith('<span>') ? ' calls' : ''}">${note}</span>`).join(' ')}</span>` : '';
 }
 
 /** The lines of this method where a call has a different value. They can be far down in a long method. */
@@ -680,18 +689,20 @@ function ownResult(r) {
   return `<span><span class="note own">returns ${different ? difference(different, comparable(r) ? 'hot' : 'other') : same}</span></span>`;
 }
 
-function getterNote(i, code) {
-  const names = code.getters.filter(name => !kids[i].some(j => R[j].name === name));
-  return names.length ? `<p class="none">No value for ${esc(list(names, 6))}: getters are not recorded.</p>` : '';
+/** A method hands out a result in up to three ways; the title names those that are in the table. */
+function resultTitle(r) {
+  const roots = new Set((r.out || []).map(c => c[0].split(' › ')[0]));
+  const kinds = [roots.delete('returns') && 'return value', roots.delete('throws') && 'exception', roots.size && 'changed arguments'].filter(Boolean).join(' and ');
+  return kinds.charAt(0).toUpperCase() + kinds.slice(1);
 }
 
 function detail(i) {
   const r = R[i], code = D.code[r.key], head = headLine(r, code.lines);
   const source = code.lines.length
-    ? `<div class="src">${code.lines.map((l, k) => `<div id="line${k}" class="l ${[...lineCalls(i, l).values()].flat().some(call => call.differs) ? 'at' : ''} ${l[0] === '-' ? 'd' : l[0] === '+' ? 'a' : ''}"><i>${esc(l[0])}</i><pre>${esc(l[3])}</pre>${k === head ? ownResult(r) : ''}${notesHtml(i, l)}</div>`).join('')}</div>${getterNote(i, code)}`
+    ? `<div class="src">${code.lines.map((l, k) => `<div id="line${k}" class="l ${[...lineCalls(i, l).values()].flat().some(call => call.differs) ? 'at' : ''} ${l[0] === '-' ? 'd' : l[0] === '+' ? 'a' : ''}"><i>${esc(l[0])}</i><pre>${esc(l[3])}</pre>${k === head ? ownResult(r) : ''}${notesHtml(i, l)}</div>`).join('')}</div>`
     : '<p class="none">The source of this method is not in the project.</p>';
   return `<h2 class="m">${signHtml(signOf(i))} ${esc(r.cls)}.${esc(r.name)}</h2><p class="why">${r.mod || r.was ? `${r.mod ? chip(r.mod) : ''}${r.was ? `<span class="none">${esc(was(r)[0].toUpperCase() + was(r).slice(1))}.</span>` : ''}<br>` : ''}${why(i)}</p>${differentLines(i, code.lines)}${source}`
-    + table('What it returned or changed', 'out', r) + table('Objects changed inside', 'obj', r) + table('What it received', 'in', r);
+    + table('Arguments', 'in', r) + table(resultTitle(r), 'out', r) + table('Changed objects', 'obj', r);
 }
 
 // ---- Changed code that is not part of the flow ------------------------------
@@ -718,21 +729,15 @@ function paneHtml() {
 
 // ---- Can the comparison be trusted ------------------------------------------
 
-const TERMS = '<p class="terms">A <b>session</b> is one recording of your case. It consists of <b>requests</b>: each is one entry into your code, from the first method called until it returns. One click can cause several.</p>';
-
 function trust() {
   if (!D.compared) return;
   const onlyOld = roots.filter(r => !r.a).length, onlyNew = roots.filter(r => !r.b).length;
-  const of = (...kinds) => requests.filter(q => kinds.includes(q.kind)), paired = roots.length - onlyOld - onlyNew;
-  const part = (n, what) => n ? `${n} ${what}` : '';
+  const of = (...kinds) => requests.filter(q => kinds.includes(q.kind));
   const ran = D.modules.reduce((n, m) => n + m[1], 0), outside = D.outsideFlow.length;
 
   const { b: before, a: now } = namesOfTwo();
   $('title').textContent = D.heading || '';
   $('title').hidden = !D.heading;
-  const result = [`What the program did in "${before}" and in "${now}".`, !paired ? 'No request was made in both sessions. Record again and repeat the same steps.' : `${many(paired, 'request')} in both sessions: `
-    + [part(of('starts', 'may').length, 'with a difference inside'), part(of('same').length, 'ran changed code with the same result'), part(of('inside').length, 'ran differently inside'), part(of('none').length, 'did not run changed code')].filter(Boolean).join(', ') + '.'];
-  if (!R.some(r => r.tree)) result.push('This covers only this scenario. It does not show that the change is safe.');
 
   const code = [!ran && !outside ? 'The compared sessions have the same code.' : ran ? `${many(ran, 'change')} ran in the recorded requests${D.modules.some(m => m[0]) ? ', in ' + many(D.modules.length, 'module') : ''}.` : 'No changed code ran in the recorded requests.'];
   const others = outside ? `<p><button class="more" data-outside="true">${many(outside, ran ? 'other change' : 'change')} outside this flow</button></p>` : '';
@@ -749,14 +754,14 @@ function trust() {
   if (D.exitBefore !== D.exitNow) warnings.push(D.exitNow ? `The scenario ended with an error in "${now}" (exit code ${D.exitNow})${D.exitBefore ? `, and with another one in "${before}" (${D.exitBefore})` : `, but not in "${before}"`}.` : `The scenario ended with an error in "${before}" (exit code ${D.exitBefore}), but not in "${now}".`);
   else if (D.exitNow) warnings.push(`The scenario ended with an error in both sessions (exit code ${D.exitNow}).`);
   const unclear = of('may').filter(q => q.places.every(i => R[i].inp));
-  if (unclear.length) warnings.push(`Not comparable, because the changed code received different input: ${list(unclear.map(q => 'request ' + numberOf(q.n)), 6)}.`);
+  if (unclear.length) warnings.push(`Not comparable, because the changed code was called with different arguments: ${list(unclear.map(q => 'request ' + numberOf(q.n)), 6)}.`);
   if (onlyOld || onlyNew) warnings.push(`Not compared: ${[onlyOld && `${many(onlyOld, 'request')} only in "${before}"`, onlyNew && `${many(onlyNew, 'request')} only in "${now}"`].filter(Boolean).join(', ')}.`);
   if (D.outside.length) warnings.push(`Not built by the scenario, so both compared sessions used the same copy from outside the project: ${list(D.outside)}. The code shown for ${D.outside.length === 1 ? 'this module' : 'these modules'} may differ from what ran.`);
   if (D.lost) warnings.push(`${many(D.lost, 'call')} could not be recorded completely.`);
 
-  $('trust').innerHTML = [['Changed code', code], ['Result', result], ['Warning', warnings, true]]
+  $('trust').innerHTML = [['Changed code', code], ['Warning', warnings, true]]
     .filter(([, lines]) => lines.length)
-    .map(([name, lines, warn]) => `<div><dt class="${warn ? 'warn' : ''}">${name}</dt><dd>${lines.map(line => `<p>${esc(line)}</p>`).join('')}${name === 'Changed code' ? chips + others : name === 'Result' ? TERMS : ''}</dd></div>`).join('');
+    .map(([name, lines, warn]) => `<div><dt class="${warn ? 'warn' : ''}">${name}</dt><dd>${lines.map(line => `<p>${esc(line)}</p>`).join('')}${name === 'Changed code' ? chips + others : ''}</dd></div>`).join('');
 }
 
 // ---- Drawing and clicking ----------------------------------------------------
@@ -831,7 +836,8 @@ function drawSteps() {
   const previous = current >= 0 ? all[current - 1] : all.filter(i => i < here).pop();
   const next = current >= 0 ? all[current + 1] : all.find(i => i > here);
   const button = (name, arrow, i) => `<button data-step="${name}" ${i == null ? 'disabled' : `data-go="${i}"`}><span aria-hidden="true">${arrow}&nbsp;</span>${name}</button>`;
-  $('steps').innerHTML = all.length ? `<span>${current >= 0 ? `Call ${current + 1} of ${all.length} to look at` : many(all.length, 'call', 'calls') + ' to look at'}</span>${button('Previous', '↑', previous)}${button('Next', '↓', next)}` : '';
+  // The buttons come first: they stay in their place when the text gets longer.
+  $('steps').innerHTML = all.length ? `${button('Previous', '↑', previous)}${button('Next', '↓', next)}<span>${current >= 0 ? `Call ${current + 1} of ${all.length} to look at` : many(all.length, 'call', 'calls') + ' to look at'}</span>` : '';
 }
 
 const sideOf = m => m.b && m.a ? '' : m.b ? `, ${onlyIn('b')}` : `, ${onlyIn('a')}`;
@@ -946,7 +952,7 @@ document.addEventListener('click', e => {
   else if ('limit' in d) { state.limit += ROWS_SHOWN; draw(); }
   else if (d.step) {
     // With the bar at the top of the window, the button stays under the mouse from step to step.
-    if (wide.matches) scrollTo(0, Math.max(scrollY, $('overview').getBoundingClientRect().bottom + scrollY));
+    if (wide.matches) scrollTo(0, Math.max(scrollY, $('pair').getBoundingClientRect().bottom + scrollY));
     go(+d.go);
     document.querySelector(`[data-step="${d.step}"]:enabled`)?.focus({ preventScroll: true });
   } else if (d.outside) showOutside(d.outside === 'true');
@@ -1011,9 +1017,11 @@ function leftOutHtml() {
   return `<details><summary>Not compared, because ${D.byHand ? 'times and random IDs belong to the session itself' : 'the values differ even when the same code runs twice'}: <b>${esc(list([...places.keys()], 10))}</b></summary><ul>${all.map(place => `<li>${esc(place)}</li>`).join('')}</ul></details>`;
 }
 
-const equalCalls = D.requests.reduce((n, q) => n + q.equal, 0);
-if (D.compared) $('foot').innerHTML = `<p>${many(equalCalls, 'call')} did exactly the same in both sessions${D.equalCallsLeftOut ? ' and are not part of this page, because there are too many' : ''}. Compared ${esc(D.time)}.</p>${leftOutHtml()}`
-  + '<p>Not recorded: the database, static fields, constructors, getters and setters, and changes a method makes to its own object.</p>';
+if (D.compared) {
+  const equalCalls = D.requests.reduce((n, q) => n + q.equal, 0);
+  $('foot').innerHTML = (D.equalCallsLeftOut ? `<p>${many(equalCalls, 'call')} did exactly the same in both sessions and are not part of this page, because there are too many.</p>` : '') + leftOutHtml();
+}
+$('foot').hidden = !$('foot').innerHTML;
 trust();
 drawRuns();
 draw();
