@@ -86,8 +86,6 @@ final class Cockpit {
     private boolean follow = true;
     /** The run whose requests are shown. */
     private Path unfolded;
-    /** The run that was marked to be compared with another one. */
-    private Path marked;
 
     private String message = "";
     private AttributedStyle messageStyle = PLAIN;
@@ -150,6 +148,7 @@ final class Cockpit {
                     attempt(() -> handle(key));
                 }
                 if (work.isLogging() && !work.application().isRunning()) attempt(this::endLogging);
+                if (work.wasChangedOnPage()) attempt(this::reload);
             }
         } finally {
             finished = true;
@@ -235,7 +234,6 @@ final class Cockpit {
             case 'd', 'D' -> delete();
             case '\r', '\n' -> open();
             case 'q', 'Q' -> quit();
-            case ESCAPE -> marked = null;
             default -> { }
         }
     }
@@ -294,7 +292,7 @@ final class Cockpit {
                 tell("Started. When it is ready, go to where your case begins and press l.", PLAIN);
             });
         } else if (work.isLogging()) {
-            confirm("Logging is on. End it, save the run and stop the application? (y/n) ", () -> {
+            confirm("Logging is on. End it, save the session and stop the application? (y/n) ", () -> {
                 endLogging();
                 stopApplication();
             });
@@ -315,7 +313,7 @@ final class Cockpit {
         } else if (work.application() == null || !work.application().isRunning()) {
             tell("The application is not running. Start it with s.", WARNING);
         } else {
-            ask("Name of this run (can stay empty), Enter starts logging: ", "", name -> {
+            ask("Name of this session (can stay empty), Enter starts logging: ", "", name -> {
                 busy("Starting\u2026");
                 follow = true;
                 selected = null;
@@ -331,7 +329,7 @@ final class Cockpit {
         String remark = work.endLogging();
         reload();
         if (runs.size() > before) selected = new Item.Run(runs.get(runs.size() - 1));
-        tell(remark != null ? remark : "The run is saved.", remark != null ? WARNING : GOOD);
+        tell(remark != null ? remark : "The session is saved.", remark != null ? WARNING : GOOD);
     }
 
     /** The moment counts at which the key was pressed, not when the name is complete. */
@@ -358,9 +356,9 @@ final class Cockpit {
             ask("Name of the request: ", run.requests().get(request.position()).name(), text ->
                     save(request.stored(), run.withRequestNamed(request.position(), shortened(text))));
         } else if (selected instanceof Item.Run run) {
-            ask("Name of the run: ", run.stored().run().name(), text -> save(run.stored(), run.stored().run().named(shortened(text))));
+            ask("Name of the session: ", run.stored().run().name(), text -> save(run.stored(), run.stored().run().named(shortened(text))));
         } else {
-            tell("Select a request or a run first.", WARNING);
+            tell("Select a request or a session first.", WARNING);
         }
     }
 
@@ -369,25 +367,10 @@ final class Cockpit {
         reload();
     }
 
-    /** The first press marks a run, the second one compares it with the selected one. The older run is always "before". */
-    private void compare() throws IOException, InterruptedException {
-        if (!(selected instanceof Item.Run run)) {
-            tell("Select a run first.", WARNING);
-            return;
-        }
-        int now = positionOf(run.stored().folder());
-        int other = positionOf(marked);
-        if (other < 0 || other == now) {
-            marked = other == now ? null : run.stored().folder();
-            tell(marked == null ? "" : "Now select the other run and press v again.", PLAIN);
-            return;
-        }
-        marked = null;
-        busy("Comparing\u2026");
-        Path review = work.compare(runs.get(Math.min(now, other)), runs.get(Math.max(now, other)));
-        reload();
-        selected = new Item.Review(review);
-        show(review);
+    /** Two sessions are selected on the page, where all of them stand next to each other. */
+    private void compare() throws IOException {
+        if (runs.size() < 2) tell("Two sessions are needed to compare. Log your case twice.", WARNING);
+        else show(work.sessionsPage());
     }
 
     private int positionOf(Path folder) {
@@ -398,29 +381,28 @@ final class Cockpit {
     }
 
     private void open() throws IOException {
-        if (selected instanceof Item.Review review) show(review.folder());
+        if (selected instanceof Item.Review review) show(work.pageOf(review.folder()));
         else if (selected instanceof Item.Run run) unfolded = run.stored().folder().equals(unfolded) ? null : run.stored().folder();
     }
 
-    private void show(Path review) throws IOException {
-        URI page = work.pageOf(review);
+    private void show(URI page) {
         if (Browser.open(page)) tell("The page is open in the browser.", GOOD);
         else tell("No browser could be started. Open " + page, WARNING);
     }
 
     private void delete() {
         if (selected instanceof Item.Run run) {
-            confirm("Delete the run " + describe(run.stored().run()) + " with its recording? (y/n) ", () -> {
+            confirm("Delete the session " + describe(run.stored().run()) + " with its recording? (y/n) ", () -> {
                 work.delete(run.stored());
-                afterDeleting("The run is deleted.");
+                afterDeleting("The session is deleted.");
             });
         } else if (selected instanceof Item.Review review) {
-            confirm("Delete this comparison? The runs stay. (y/n) ", () -> {
+            confirm("Delete this comparison? The sessions stay. (y/n) ", () -> {
                 work.deleteReview(review.folder());
                 afterDeleting("The comparison is deleted.");
             });
         } else {
-            tell("Select a run or a comparison first.", WARNING);
+            tell("Select a session or a comparison first.", WARNING);
         }
     }
 
@@ -435,7 +417,7 @@ final class Cockpit {
 
     private void quit() throws IOException, InterruptedException {
         if (work.isLogging()) {
-            confirm("Logging is on. End it, save the run and quit? (y/n) ", () -> {
+            confirm("Logging is on. End it, save the session and quit? (y/n) ", () -> {
                 endLogging();
                 leave();
             });
@@ -573,15 +555,14 @@ final class Cockpit {
             if (requests.isEmpty()) lines.add(new Line(new AttributedString("Nothing yet", QUIET), null));
             lines.add(new Line(AttributedString.EMPTY, null));
         }
-        lines.add(heading("Runs"));
+        lines.add(heading("Sessions"));
         if (runs.isEmpty()) lines.add(new Line(new AttributedString("None yet. Start the application with s, then log a part of its work with l.", QUIET), null));
         for (int i = 0; i < runs.size(); i++) {
             Stored stored = runs.get(i);
             SavedRun run = stored.run();
             int requests = run.requests().size();
             AttributedStringBuilder text = new AttributedStringBuilder();
-            text.styled(stored.folder().equals(marked) ? LOGGING : PLAIN, stored.folder().equals(marked) ? "\u25cf" : " ");
-            text.append(String.format("%3d  %s  ", i + 1, run.created()));
+            text.append(String.format(" %3d  %s  ", i + 1, run.created()));
             if (!run.name().isEmpty()) text.styled(BOLD, run.name() + "  ");
             text.styled(QUIET, requests + (requests == 1 ? " request" : " requests") + " \u00b7 " + run.code().description());
             lines.add(new Line(text.toAttributedString(), new Item.Run(stored)));
@@ -632,9 +613,9 @@ final class Cockpit {
         if (started) key(keys, "l", logging ? "end logging" : "start logging");
         if (logging) key(keys, "c", "checkpoint");
         if (selected instanceof Item.Live || selected instanceof Item.Request) key(keys, "n", "name request");
-        if (selected instanceof Item.Run run) {
-            key(keys, "n", "name run");
-            key(keys, "v", marked == null || marked.equals(run.stored().folder()) ? "compare" : "compare with this");
+        if (runs.size() > 1) key(keys, "v", "compare sessions");
+        if (selected instanceof Item.Run) {
+            key(keys, "n", "name session");
             key(keys, "Enter", "requests");
         }
         if (selected instanceof Item.Review) key(keys, "Enter", "open");

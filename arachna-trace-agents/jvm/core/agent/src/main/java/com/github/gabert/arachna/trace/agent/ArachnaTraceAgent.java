@@ -105,6 +105,7 @@ public class ArachnaTraceAgent {
                         .and(ElementMatchers.not(ElementMatchers.isBridge()))
                         .and(ElementMatchers.not(ElementMatchers.isSynthetic()))
                         .and(ElementMatchers.not(ElementMatchers.isGetter()))
+                        .and(ElementMatchers.not(RecordAccessors.isRecordAccessor()))
                         .and(ElementMatchers.not(ElementMatchers.isSetter()))
                         .and(ElementMatchers.not(ElementMatchers.named("toString")))
                         .and(ElementMatchers.not(ElementMatchers.named("equals")))

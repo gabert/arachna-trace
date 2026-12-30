@@ -2,6 +2,8 @@ package com.github.gabert.arachna.trace.review.compare;
 
 import com.github.gabert.arachna.trace.review.recording.Call;
 
+import java.util.Map;
+
 /** One step of the compared call tree: a call before, now, or both. */
 public final class Row {
 
@@ -12,6 +14,9 @@ public final class Row {
         }
     }
 
+    /** An object the call was given. Each run counts its own objects, so the two identities differ. */
+    public record Instance(String className, long idBefore, long idNow) {}
+
     /** Index of the enclosing row, -1 for an outermost call. */
     public final int parent;
     public final Call before;
@@ -21,6 +26,10 @@ public final class Row {
 
     public Changes received = Changes.NONE;
     public Changes left = Changes.NONE;
+    /** Parameters whose object ends up different, by their name. */
+    public Map<String, Instance> changedParameters = Map.of();
+    /** Objects the call changed, although it neither received nor returned them. */
+    public Changes changedInside = Changes.NONE;
 
     public boolean codeChanged;
     /** The text of the code differs, but only in names of methods that were renamed or moved. */
@@ -69,7 +78,7 @@ public final class Row {
     }
 
     public boolean resultDiffers() {
-        return left.different() > 0;
+        return left.different() > 0 || changedInside.different() > 0;
     }
 
     public boolean inputDiffers() {

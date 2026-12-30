@@ -9,6 +9,8 @@ import com.github.gabert.arachna.trace.review.compare.Comparison;
 import com.github.gabert.arachna.trace.review.compare.Noise;
 import com.github.gabert.arachna.trace.review.recording.Recording;
 import com.github.gabert.arachna.trace.review.run.CodeVersion;
+import com.github.gabert.arachna.trace.review.report.RunStore.Stored;
+import com.github.gabert.arachna.trace.review.run.ReviewException;
 import com.github.gabert.arachna.trace.review.run.Scenario;
 import com.github.gabert.arachna.trace.review.source.MethodMatches;
 import com.github.gabert.arachna.trace.review.source.Modules;
@@ -24,7 +26,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.LongStream;
 
@@ -36,6 +40,22 @@ class LivePageTest {
     private Recording now;
     private Report report;
     private LivePage page;
+    private final List<String> asked = new ArrayList<>();
+    private final LivePage.Runs runs = new LivePage.Runs() {
+        @Override public List<ShownRun> list() {
+            return List.of(new ShownRun("run-1", "2026-12-30 08:00", "Old rules", new CodeVersion("main", null, "")));
+        }
+        @Override public void name(String id, String name) {
+            asked.add("name " + id + " " + name);
+        }
+        @Override public void nameRequest(String id, long startedAt, long sequence, String name) {
+            asked.add("request of " + id + " " + name);
+        }
+        @Override public URI compare(String before, String now) {
+            if (before.equals(now)) throw new ReviewException("Select two different sessions.");
+            return URI.create("http://localhost/" + before + "-" + now);
+        }
+    };
 
     @BeforeEach
     void start() throws Exception {
@@ -54,7 +74,7 @@ class LivePageTest {
         report.moduleOf = className -> null;
         report.modules = new Modules();
         report.comparison = comparer.compare(List.of());
-        page = new LivePage(report, folder, comparer);
+        page = new LivePage(report, folder, comparer, runs);
     }
 
     @AfterEach
@@ -69,6 +89,25 @@ class LivePageTest {
         assertTrue(send("", null).body().contains("\"live\":true"));
         send("name", "{\"text\":\"Renewal\",\"now\":1}");
         assertTrue(saved().contains("\"live\":false"));
+    }
+
+    @Test
+    void listsAndComparesTheSavedRuns() throws Exception {
+        assertTrue(send("", null).body().contains("\"runs\":[{\"id\":\"run-1\",\"time\":\"2026-12-30 08:00\",\"name\":\"Old rules\","));
+        assertEquals("http://localhost/run-1-run-2", send("compare", "{\"before\":\"run-1\",\"now\":\"run-2\"}").body());
+        HttpResponse<String> same = send("compare", "{\"before\":\"run-1\",\"now\":\"run-1\"}");
+        assertEquals(400, same.statusCode());
+        assertEquals("Select two different sessions.", same.body());
+    }
+
+    @Test
+    void namesTheRunsAndTheirRequests() throws Exception {
+        report.use(new Stored(folder.resolve("run-1"), marked()), new Stored(folder.resolve("run-2"), marked()));
+        assertEquals(200, send("name-run", "{\"id\":\"run-2\",\"text\":\"New rules\"}").statusCode());
+        assertEquals(200, send("name", "{\"before\":3,\"text\":\"Renewal\"}").statusCode());
+        assertEquals(List.of("name run-2 New rules", "request of run-1 Renewal"), asked);
+        assertTrue(saved().contains("\"a\":{\"id\":\"run-2\",\"time\":\"\",\"name\":\"New rules\","));
+        assertTrue(saved().contains("\"runs\":[]"), "a saved page knows only its own two runs");
     }
 
     @Test
@@ -100,12 +139,32 @@ class LivePageTest {
         try (Recording recording = text.read(folder.resolve("checkpoints"))) {
             report.comparison = new Comparison(recording.roots(), recording.roots(), Noise.byForm(recording, recording), source, source,
                     report.matches, List.of());
-            report.use(marked(1002, 1003), marked(1003));
-            assertTrue(report.page(true).contains("\"versions\":{\"b\":{\"name\":\"main\",\"commit\":\"0000000000\",\"time\":\"2026-12-30 09:00\"},"
-                    + "\"a\":{\"name\":\"feature\",\"commit\":null,"));
-            assertTrue(report.page(true).contains("\"checkpoints\":{\"b\":[{\"n\":2,\"name\":\"at 1002\",\"row\":2},{\"n\":2,\"name\":\"at 1003\"}],"
+            report.use(new Stored(folder.resolve("run-1"), marked(1002, 1003)), new Stored(folder.resolve("run-2"), marked(1003)));
+            assertTrue(report.page(true, List.of()).contains("\"compared\":{\"b\":{\"id\":\"run-1\",\"time\":\"\",\"name\":\"old rules\","
+                    + "\"version\":{\"name\":\"main\",\"commit\":\"0000000000\",\"time\":\"2026-12-30 09:00\",\"modules\":{}}},"));
+            assertTrue(report.page(true, List.of()).contains("\"checkpoints\":{\"b\":[{\"n\":2,\"name\":\"at 1002\",\"row\":2},{\"n\":2,\"name\":\"at 1003\"}],"
                     + "\"a\":[{\"n\":2,\"name\":\"at 1003\"}]}"));
         }
+    }
+
+    /** A module got its own repository between the two runs. The commit of the project is not one of that repository. */
+    @Test
+    void showsACommitOnlyForTheRepositoryItIsIn() throws Exception {
+        Report split = Report.about(null, new CodeVersion("main", "1111111111", ""),
+                new CodeVersion("main", "2222222222", "", Map.of("tariff", new CodeVersion("rates", "3333333333", ""))));
+        split.before = split.now = report.before;
+        split.changed = Set.of();
+        split.noise = Set.of();
+        split.matches = report.matches;
+        split.moduleOf = report.moduleOf;
+        split.modules = report.modules;
+        split.comparison = report.comparison;
+        split.projectModules = Set.of("shop/", "tariff/");
+
+        assertTrue(split.page(true, List.of()).contains("\"repositories\":["
+                + "{\"folder\":\"\",\"modules\":[\"shop\"],\"b\":{\"name\":\"main\",\"commit\":\"1111111111\",\"time\":\"\"},"
+                + "\"a\":{\"name\":\"main\",\"commit\":\"2222222222\",\"time\":\"\"}},"
+                + "{\"folder\":\"tariff\",\"modules\":[\"tariff\"],\"a\":{\"name\":\"rates\",\"commit\":\"3333333333\",\"time\":\"\"}}]"));
     }
 
     private static SavedRun marked(long... times) {

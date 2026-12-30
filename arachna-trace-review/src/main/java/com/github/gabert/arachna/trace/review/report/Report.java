@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -36,7 +37,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /** Turns a comparison into one self-contained HTML page. */
 public final class Report {
@@ -74,6 +74,8 @@ public final class Report {
     public MethodMatches matches;
     /** Folders of all modules of the project, so that each keeps its color from review to review. */
     public Set<String> projectModules = Set.of();
+    /** Name of the folder with the project's own repository. */
+    public String repository = "";
     /** Folder of the module with the source of a class, or null. Used for calls whose location does not tell the module. */
     public UnaryOperator<String> moduleOf;
     public Modules modules;
@@ -84,14 +86,19 @@ public final class Report {
     private final boolean ownTitle;
     private final CodeVersion versionBefore;
     private final CodeVersion versionNow;
-    /** Names the user gave to the two runs. */
-    private final List<String> runNames = new ArrayList<>();
+    /** The two runs that are compared. */
+    private ShownRun runBefore;
+    private ShownRun runNow;
+    /** True when the title is made of the names of the runs, which the page shows anyway. */
+    private boolean titleFromRuns;
 
     private Report(String title, CodeVersion versionBefore, CodeVersion versionNow) {
         this.ownTitle = title != null;
         this.title = ownTitle ? title : "Changes on " + versionNow.description() + " compared with " + versionBefore.description();
         this.versionBefore = versionBefore;
         this.versionNow = versionNow;
+        this.runBefore = new ShownRun(null, "", "", versionBefore);
+        this.runNow = new ShownRun(null, "", "", versionNow);
     }
 
     public static Report about(String title, CodeVersion before, CodeVersion now) {
@@ -99,10 +106,25 @@ public final class Report {
     }
 
     /** Shows the names and checkpoints that were given while the runs were recorded. */
-    public void use(SavedRun ofBefore, SavedRun ofNow) {
-        Stream.of(ofBefore, ofNow).map(SavedRun::nameByUser).filter(name -> !name.isEmpty()).forEach(runNames::add);
-        use(ofBefore, comparison.requestsBefore, true, checkpointsBefore);
-        use(ofNow, comparison.requestsNow, false, checkpointsNow);
+    public void use(RunStore.Stored ofBefore, RunStore.Stored ofNow) {
+        runBefore = ShownRun.of(ofBefore, versionBefore);
+        runNow = ShownRun.of(ofNow, versionNow);
+        titleFromRuns = !runBefore.name().isEmpty() || !runNow.name().isEmpty();
+        use(ofBefore.run(), comparison.requestsBefore, true, checkpointsBefore);
+        use(ofNow.run(), comparison.requestsNow, false, checkpointsNow);
+    }
+
+    ShownRun run(boolean ofBefore) {
+        return ofBefore ? runBefore : runNow;
+    }
+
+    /** The user gave a run another name. Returns false when it is not one of the two that are compared. */
+    boolean nameRun(String id, String name) {
+        boolean first = id.equals(runBefore.id());
+        boolean second = id.equals(runNow.id());
+        if (first) runBefore = runBefore.named(name);
+        if (second) runNow = runNow.named(name);
+        return first || second;
     }
 
     private void use(SavedRun run, List<Call> requests, boolean ofOldRun, List<Mark> marks) {
@@ -121,14 +143,33 @@ public final class Report {
 
     public Path write(Path folder) throws IOException {
         Path file = folder.resolve(ReviewStore.PAGE);
-        Files.writeString(file, page(false));
+        Files.writeString(file, page(false, List.of()));
         Files.writeString(folder.resolve(ReviewStore.TITLE), title + (ownTitle ? ", " + versionNow.description() + " compared with " + versionBefore.description() : "") + ", " + time);
         return file;
     }
 
-    /** @param live true while the review tool runs: then requests can be named and paired on the page */
-    String page(boolean live) throws IOException {
-        String data = JSON.writeValueAsString(data().put("live", live)).replace("</", "<\\/").replace("<!--", "<\\!--");
+    /**
+     * @param live true while the review tool runs: then runs and requests can be named on the page
+     * @param runs all saved runs, of which any two can be compared; empty when the page shows only its own two
+     */
+    String page(boolean live, List<ShownRun> runs) throws IOException {
+        return html(data().put("live", live), runs);
+    }
+
+    /** The page before two runs are selected: it has the runs and nothing that is compared. */
+    static String pageOfRuns(String repository, List<ShownRun> runs) throws IOException {
+        ObjectNode data = JSON.createObjectNode().put("title", "Sessions of " + repository).put("repository", repository).put("live", true);
+        for (String empty : List.of("rows", "requests", "modules", "allModules", "outsideFlow", "repositories", "noise")) data.putArray(empty);
+        ObjectNode checkpoints = data.putObject("checkpoints");
+        checkpoints.putArray("b");
+        checkpoints.putArray("a");
+        return html(data, runs);
+    }
+
+    private static String html(ObjectNode content, List<ShownRun> runs) throws IOException {
+        ArrayNode all = content.putArray("runs");
+        runs.forEach(run -> all.add(run.data()));
+        String data = JSON.writeValueAsString(content).replace("</", "<\\/").replace("<!--", "<\\!--");
         try (InputStream template = Report.class.getResourceAsStream("/review/page.html")) {
             return new String(template.readAllBytes(), StandardCharsets.UTF_8).replace("/*DATA*/null", data);
         }
@@ -136,12 +177,11 @@ public final class Report {
 
     private ObjectNode data() throws IOException {
         ObjectNode data = JSON.createObjectNode();
-        data.put("title", title).put("time", time).put("byHand", byHand);
-        if (ownTitle && runNames.isEmpty()) data.put("heading", title);
-        ObjectNode versions = data.putObject("versions");
-        versions.set("b", version(versionBefore));
-        versions.set("a", version(versionNow));
-        runNames.forEach(data.putArray("runNames")::add);
+        data.put("title", title).put("repository", repository).put("time", time).put("byHand", byHand);
+        if (ownTitle && !titleFromRuns) data.put("heading", title);
+        ObjectNode compared = data.putObject("compared");
+        compared.set("b", runBefore.data());
+        compared.set("a", runNow.data());
         data.put("exitBefore", before.exitCode()).put("exitNow", now.exitCode());
         data.put("lost", before.failedCaptures() + now.failedCaptures() + damaged);
         addChangedMethods(data);
@@ -150,6 +190,7 @@ public final class Report {
         modulesFromOutside.forEach(folder -> outside.add(folderName(folder)));
         ArrayNode projectNames = data.putArray("allModules");
         projectModules.forEach(folder -> projectNames.add(folderName(folder)));
+        addRepositories(data);
         ArrayNode notBuilt = data.putArray("notBuilt");
         changedModulesNotBuilt.forEach(folder -> notBuilt.add(folderName(folder)));
         Set<String> used = addRows(data);
@@ -161,8 +202,32 @@ public final class Report {
         return data;
     }
 
-    private static ObjectNode version(CodeVersion version) {
-        return JSON.createObjectNode().put("name", version.name()).put("commit", version.commit()).put("time", version.time());
+    /** Which modules belong to which repository, with the version of both runs. Only for projects with several repositories. */
+    private void addRepositories(ObjectNode data) {
+        Set<String> folders = new TreeSet<>(versionBefore.modules().keySet());
+        folders.addAll(versionNow.modules().keySet());
+        ArrayNode repositories = data.putArray("repositories");
+        if (folders.isEmpty()) return;
+        folders.add("");
+        for (String folder : folders) {
+            ObjectNode repository = repositories.addObject().put("folder", folder);
+            ArrayNode names = repository.putArray("modules");
+            projectModules.stream().filter(module -> folder.equals(repositoryOf(module, folders))).forEach(module -> names.add(folderName(module)));
+            addVersion(repository, "b", versionBefore, folder);
+            addVersion(repository, "a", versionNow, folder);
+        }
+    }
+
+    /** Nothing is added when the run did not have this repository. A commit is never shown for a repository it is not in. */
+    private static void addVersion(ObjectNode repository, String side, CodeVersion version, String folder) {
+        CodeVersion own = folder.isEmpty() ? version : version.modules().get(folder);
+        if (own != null) ShownRun.describe(repository.putObject(side), own);
+    }
+
+    /** The innermost repository that contains the module. */
+    private static String repositoryOf(String module, Set<String> repositories) {
+        return repositories.stream().filter(folder -> folder.isEmpty() || module.startsWith(folder + "/"))
+                .max(Comparator.comparingInt(String::length)).orElse("");
     }
 
     private void addChangedMethods(ObjectNode data) throws IOException {
@@ -339,10 +404,16 @@ public final class Report {
         if (row.caughtError != null) node.put("caught", Changes.cut(row.caughtError));
         addChanges(node, "in", row.received, limit);
         addChanges(node, "out", row.left, limit);
+        addChanges(node, "obj", row.changedInside, limit);
+        if (!row.changedParameters.isEmpty()) {
+            ObjectNode instances = node.putObject("given");
+            row.changedParameters.forEach((name, instance) ->
+                    instances.putArray(name).add(instance.className()).add(instance.idBefore()).add(instance.idNow()));
+        }
         return node;
     }
 
-    /** arg: tells calls apart, line: where it was called, seq: identifies it, ret: short result. */
+    /** arg: tells calls apart, line: where it was called, seq: identifies it, ret: short result, id: identity of a returned object. */
     private static ObjectNode side(Call call) {
         ObjectNode side = JSON.createObjectNode();
         side.put("arg", call.argumentSummary()).put("line", call.callerLine).put("seq", call.sequence);
@@ -353,6 +424,7 @@ public final class Report {
             case VALUE -> call.resultText();
         };
         side.put("ret", Changes.cut(result));
+        if (call.resultId() != 0) side.put("id", call.resultId());
         if (call.failed()) side.put("error", Changes.cut(call.errorMessage()));
         return side;
     }

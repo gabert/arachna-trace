@@ -63,4 +63,16 @@ class RecordingReaderTest {
         assertTrue(recording.roots().get(0).resultText().length() < 10_000);
         recording.close();
     }
+
+    @Test
+    void namesReturnedObjectsByClassAndIdentity() throws Exception {
+        String claim = "{\"__meta__\":{\"id\":770,\"class\":\"a.b.Outer$Claim\"},\"number\":\"CLM-1\"}";
+        try (Recording recording = new RecordingText().enter("1", null, "a::C.load() -> a::Claim [public]", "{}").leave("1", "VALUE", claim, null)
+                .enter("2", null, "a::C.count() -> int [public]", "{}").leave("2", "VALUE", "5", null).read(folder.resolve("objects"))) {
+            assertEquals("Claim", recording.roots().get(0).resultText());
+            assertEquals(770, recording.roots().get(0).resultId());
+            assertEquals("5", recording.roots().get(1).resultText());
+            assertEquals(0, recording.roots().get(1).resultId());
+        }
+    }
 }

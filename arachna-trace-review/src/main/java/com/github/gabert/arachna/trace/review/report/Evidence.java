@@ -2,6 +2,7 @@ package com.github.gabert.arachna.trace.review.report;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.github.gabert.arachna.trace.review.run.OldVersion;
+import com.github.gabert.arachna.trace.review.run.ReviewedCode;
 import com.github.gabert.arachna.trace.review.run.ReviewException;
 
 import java.io.IOException;
@@ -90,12 +91,12 @@ public final class Evidence {
         if (!OldVersion.addressOf(repository).equals(facts.repository())) {
             throw new ReviewException("This review belongs to " + facts.repository() + ". Run keep in that project.");
         }
-        String commit = facts.code().findCommit(repository);
-        if (commit == null) {
+        ReviewedCode committed = facts.code().withCommits(repository);
+        if (!committed.hasCommits()) {
             throw new ReviewException("There is no commit with exactly the code of this review, so nobody could find it later. "
                     + "Commit the code, or run the review again if it has changed since.");
         }
-        return facts.kept(commit, ticket, pullRequest);
+        return facts.kept(committed, ticket, pullRequest);
     }
 
     /** The place where these files are already kept, or null. */

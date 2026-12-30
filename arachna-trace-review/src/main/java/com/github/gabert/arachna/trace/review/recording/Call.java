@@ -38,6 +38,7 @@ public final class Call {
     private int length;
     private String summary = "";
     private String result = "null";
+    private long resultId;
     private String error;
 
     Call(Method method, long startedAt, long sequence, int callerLine, Outcome outcome, String codeSource) {
@@ -59,7 +60,10 @@ public final class Call {
         this.length = length;
         this.summary = Values.summarize(values.received());
         if (failed()) error = errorMessage(values.result());
-        else if (outcome == Outcome.VALUE) result = shortText(values.result());
+        else if (outcome == Outcome.VALUE) {
+            result = shortText(values.result());
+            resultId = Values.objectId(values.result());
+        }
     }
 
     /** Identifies the method, overloads included. Matches the source side's key. */
@@ -88,9 +92,14 @@ public final class Call {
         return error == null ? errorMessage(null) : error;
     }
 
-    /** The returned value for display, shortened if it is very long. */
+    /** The returned value for display, shortened if it is very long. An object is named by its class. */
     public String resultText() {
         return result;
+    }
+
+    /** Identity of the returned object within its run, 0 for a simple value. */
+    public long resultId() {
+        return resultId;
     }
 
     /** Short text that tells two calls of one method apart, e.g. a title or an ID. */
@@ -104,7 +113,10 @@ public final class Call {
     }
 
     private static String shortText(JsonNode value) {
-        if (value != null && !value.isValueNode()) return "object";
+        if (value != null && !value.isValueNode()) {
+            String className = Values.simpleClassName(value);
+            return className.isEmpty() ? "object" : className;
+        }
         String text = Values.text(value);
         return text.length() > MAX_RESULT_TEXT ? text.substring(0, MAX_RESULT_TEXT) : text;
     }

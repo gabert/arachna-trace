@@ -5,6 +5,10 @@ import com.github.gabert.arachna.trace.review.report.RunStore.Stored;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -60,6 +64,8 @@ class WorkbenchTest {
 
             runs = work.runs();
             Path review = work.compare(runs.get(0), runs.get(2));
+            assertEquals(work.pageOf(review), URI.create(send(work.pageOf(review) + "compare", "{\"before\":\"" + runs.get(0).folder().getFileName()
+                    + "\",\"now\":\"" + runs.get(2).folder().getFileName() + "\"}")), "the cockpit compared them already");
             work.delete(runs.get(0));
             String page = Files.readString(review.resolve("review.html"));
             assertTrue(page.contains("first \u2192 after"));
@@ -68,6 +74,7 @@ class WorkbenchTest {
             assertTrue(page.contains("\"start\":true"), "the changed method gave another result");
             assertTrue(Files.readString(review.resolve("change.diff")).contains("+    int price(int base) { return base + 2; }"));
             assertEquals(List.of(review), work.reviews());
+            comparesOnThePage(work, review);
             assertEquals(2, work.runs().size());
             work.deleteReview(review);
             assertFalse(Files.exists(review));
@@ -75,6 +82,38 @@ class WorkbenchTest {
         try (Workbench later = new Workbench(options, home)) {
             assertTrue(later.command().startsWith("javac"), "the command is remembered");
         }
+    }
+
+    /** The page compares the two runs that are left, and names one of them. */
+    private static void comparesOnThePage(Workbench work, Path review) throws Exception {
+        String before = work.runs().get(0).folder().getFileName().toString();
+        String now = work.runs().get(1).folder().getFileName().toString();
+        String wanted = "{\"before\":\"" + before + "\",\"now\":\"" + now + "\"}";
+        URI page = work.pageOf(review);
+        String other = send(page + "compare", wanted);
+        assertTrue(send(other, null).contains("\"start\":true"));
+        assertEquals(other, send(page + "compare", wanted), "it exists already");
+        String sessions = work.sessionsPage().toString();
+        assertTrue(send(sessions, null).contains(before));
+        assertFalse(send(sessions, null).contains("\"compared\":"), "nothing is compared before two sessions are selected");
+        assertEquals(other, send(sessions + "compare", wanted));
+        assertEquals(2, work.reviews().size());
+        send(other + "name-run", "{\"id\":\"" + before + "\",\"text\":\"Old price\"}");
+        send(other + "name", "{\"before\":2,\"text\":\"Second\"}");
+        assertEquals("Old price", work.runs().get(0).run().name());
+        assertEquals("Second", work.runs().get(0).run().requests().get(1).name());
+        assertTrue(work.wasChangedOnPage());
+        assertFalse(work.wasChangedOnPage());
+        work.deleteReview(work.reviews().stream().filter(folder -> !folder.equals(review)).findFirst().orElseThrow());
+        assertEquals(List.of(review), work.reviews());
+    }
+
+    private static String send(String address, String content) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(address));
+        if (content != null) request.POST(HttpRequest.BodyPublishers.ofString(content));
+        HttpResponse<String> answer = HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, answer.statusCode(), answer.body());
+        return answer.body();
     }
 
     private static void log(Workbench work, String name) throws Exception {

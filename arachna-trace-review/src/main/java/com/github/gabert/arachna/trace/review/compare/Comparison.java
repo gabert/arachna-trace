@@ -1,9 +1,12 @@
 package com.github.gabert.arachna.trace.review.compare;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.github.gabert.arachna.trace.review.compare.Alignment.Pair;
 import com.github.gabert.arachna.trace.review.compare.Row.Change;
+import com.github.gabert.arachna.trace.review.compare.Row.Instance;
 import com.github.gabert.arachna.trace.review.recording.Call;
 import com.github.gabert.arachna.trace.review.recording.Recorded;
+import com.github.gabert.arachna.trace.review.recording.Values;
 import com.github.gabert.arachna.trace.review.source.MethodMatches;
 import com.github.gabert.arachna.trace.review.source.MethodSource;
 import com.github.gabert.arachna.trace.review.source.SourceTree;
@@ -14,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +59,9 @@ public final class Comparison {
     private final SourceTree newSource;
     private final MethodMatches matches;
     private final Map<String, String> keys = new HashMap<>();
+    /** The objects of the request that is being compared. */
+    private ObjectHistory objectsBefore;
+    private ObjectHistory objectsNow;
 
     public Comparison(List<Call> before, List<Call> now, Noise noise, SourceTree oldSource, SourceTree newSource,
                       MethodMatches matches) throws IOException {
@@ -93,6 +100,8 @@ public final class Comparison {
         List<Integer> added = new ArrayList<>();
         for (Pair<Call> pair : pairs.align(chosen)) {
             requests.add(new Request(rows.size(), positionsBefore.getOrDefault(pair.before(), -1), positionsNow.getOrDefault(pair.now(), -1)));
+            objectsBefore = new ObjectHistory();
+            objectsNow = new ObjectHistory();
             added.add(addRow(pairs.commonStart(pair), -1));
         }
         markMoved(added);
@@ -115,15 +124,20 @@ public final class Comparison {
         int index = rows.size();
         Row row = new Row(parent, pair.before(), pair.now(), keyOf(pair.now() != null ? pair.now() : pair.before()));
         rows.add(row);
+        Recorded valuesBefore = row.before == null ? null : row.before.values();
+        Recorded valuesNow = row.now == null ? null : row.now.values();
         row.differentStart = row.onBothSides() && !keyOf(row.before).equals(row.key);
         if (row.differentStart) {
             sourceOf(row.key);
             row.differs = true;
         } else {
             compareCode(row);
-            compareValues(row);
+            compareValues(row, valuesBefore, valuesNow);
         }
+        objectsBefore.enter(valuesBefore);
+        objectsNow.enter(valuesNow);
         addRows(children(pair.before()), children(pair.now()), index);
+        compareChangedObjects(row, ObjectHistory.leave(objectsBefore, valuesBefore, objectsNow, valuesNow));
         conclude(row, rows.subList(index + 1, rows.size()));
         forgetValuesNotShown(row);
         return index;
@@ -172,15 +186,37 @@ public final class Comparison {
         return new Pair<>(oldSource.findExactly(matches.oldKey(key)), newSource.findExactly(key));
     }
 
-    private void compareValues(Row row) {
-        Recorded valuesBefore = row.before == null ? null : row.before.values();
-        Recorded valuesNow = row.now == null ? null : row.now.values();
-        Facts before = Facts.of(row.before, valuesBefore, Facts.renamedParameters(valuesBefore, valuesNow));
+    private void compareValues(Row row, Recorded valuesBefore, Recorded valuesNow) {
+        Map<String, String> newNames = Facts.renamedParameters(valuesBefore, valuesNow);
+        Facts before = Facts.of(row.before, valuesBefore, newNames);
         Facts now = Facts.of(row.now, valuesNow, Map.of());
         row.received = changes(row, before.received, now.received);
         row.left = changes(row, before.left, now.left);
+        if (row.onBothSides()) row.changedParameters = changedParameters(row.left, valuesBefore, valuesNow, newNames);
         row.hasMissingValues = before.hasMissingValues() || now.hasMissingValues();
         row.differs = !row.onBothSides() || row.isMatched() || row.codeChanged || row.resultDiffers() || row.inputDiffers();
+    }
+
+    private static Map<String, Instance> changedParameters(Changes left, Recorded before, Recorded now, Map<String, String> newNames) {
+        Set<String> changed = new HashSet<>();
+        for (Change change : left.shown()) {
+            if (change.differs()) changed.add(Facts.rootOf(change.path()));
+        }
+        Map<String, Instance> instances = new LinkedHashMap<>();
+        before.received().fields().forEachRemaining(parameter -> {
+            String name = newNames.getOrDefault(parameter.getKey(), parameter.getKey());
+            JsonNode object = now.received().get(name);
+            long idBefore = Values.objectId(parameter.getValue());
+            long idNow = Values.objectId(object);
+            if (changed.contains(name) && idBefore != 0 && idNow != 0) instances.put(name, new Instance(Values.simpleClassName(object), idBefore, idNow));
+        });
+        return instances;
+    }
+
+    private void compareChangedObjects(Row row, Pair<Map<String, String>> changed) {
+        if (row.differentStart) return;
+        row.changedInside = changes(row, changed.before(), changed.now());
+        row.differs |= row.changedInside.different() > 0;
     }
 
     private Changes changes(Row row, Map<String, String> before, Map<String, String> now) {
@@ -241,6 +277,7 @@ public final class Comparison {
         int limit = row.differsInside ? MAX_VALUES : MAX_VALUES_OF_EQUAL_CALL;
         row.received = listed ? row.received.shortened(limit) : Changes.NONE;
         row.left = listed ? row.left.shortened(limit) : Changes.NONE;
+        row.changedInside = listed ? row.changedInside.shortened(limit) : Changes.NONE;
     }
 
     private void markMoved(List<Integer> siblings) {

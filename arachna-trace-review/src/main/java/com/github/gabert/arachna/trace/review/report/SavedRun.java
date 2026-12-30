@@ -19,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * One logged part of a program's work, with the code that ran. It is kept in a
@@ -73,8 +74,16 @@ public record SavedRun(String project, String name, String created, ReviewedCode
     }
 
     public OldVersion.Base base() {
-        return code.commit() != null ? new OldVersion.Base(code.commit(), code.branch())
-                : new OldVersion.Base(null, "the uncommitted code of " + created);
+        return base(code);
+    }
+
+    private OldVersion.Base base(ReviewedCode version) {
+        Map<String, OldVersion.Base> modules = null;
+        if (version.modules() != null) {
+            modules = new TreeMap<>();
+            for (Map.Entry<String, ReviewedCode> module : version.modules().entrySet()) modules.put(module.getKey(), base(module.getValue()));
+        }
+        return new OldVersion.Base(version.commit(), version.commit() != null ? version.branch() : "the uncommitted code of " + created, modules);
     }
 
     /** Adds what the user said while the run was logged. */

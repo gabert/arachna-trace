@@ -1,11 +1,14 @@
 package com.github.gabert.arachna.trace.review.run;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 /**
@@ -15,14 +18,27 @@ import java.util.stream.Stream;
  * @param commit full hash, or null when the code was not committed at that time
  * @param tree   git's fingerprint of all files; the same files have the same one in every commit.
  *               Null when git could not make one, for example during a merge
+ * @param modules the code of modules that have a repository of their own, by folder; null when there are none
  */
-public record ReviewedCode(String branch, String commit, String tree) {
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record ReviewedCode(String branch, String commit, String tree, Map<String, ReviewedCode> modules) {
 
     /** New files that can matter for a run. Others, such as notes, must not make the code look uncommitted. */
     private static final List<String> NEW_FILES = List.of("*.java", "src", ":(glob)**/src/**");
     private static final int COMMITS_TO_SEARCH = 1000;
 
+    public ReviewedCode(String branch, String commit, String tree) {
+        this(branch, commit, tree, null);
+    }
+
     public static ReviewedCode of(Path repository) throws IOException, InterruptedException {
+        Map<String, ReviewedCode> modules = new TreeMap<>();
+        for (String folder : Repositories.inside(repository)) modules.put(folder, ofOne(repository.resolve(folder)));
+        ReviewedCode own = ofOne(repository);
+        return new ReviewedCode(own.branch, own.commit, own.tree, modules.isEmpty() ? null : modules);
+    }
+
+    private static ReviewedCode ofOne(Path repository) throws IOException, InterruptedException {
         String branch = OldVersion.branchOf(repository);
         String tree = treeOfWorkingFiles(repository);
         boolean committed = tree != null && tree.equals(Shell.git(repository, "rev-parse", "HEAD^{tree}"));
@@ -31,11 +47,32 @@ public record ReviewedCode(String branch, String commit, String tree) {
 
     /** For the title of the page. */
     public String description() {
-        return branch + (commit == null ? " with uncommitted changes" : " (" + commit.substring(0, 7) + ")");
+        StringBuilder text = new StringBuilder(branch + (commit == null ? " with uncommitted changes" : " (" + commit.substring(0, 7) + ")"));
+        if (modules != null) modules.forEach((folder, code) -> text.append(", ").append(folder).append(": ").append(code.description()));
+        return text.toString();
     }
 
-    /** The commit with exactly this code, also when it was committed after the review; null if there is none. */
-    public String findCommit(Path repository) throws IOException, InterruptedException {
+    /** False when some of the code cannot be found in git. */
+    public boolean hasCommits() {
+        return commit != null && (modules == null || modules.values().stream().allMatch(ReviewedCode::hasCommits));
+    }
+
+    /** The same code with the commits that contain exactly it, also when they were made after the review. */
+    public ReviewedCode withCommits(Path repository) throws IOException, InterruptedException {
+        if (hasCommits()) return this;
+        Map<String, ReviewedCode> found = null;
+        if (modules != null) {
+            found = new TreeMap<>();
+            for (Map.Entry<String, ReviewedCode> module : modules.entrySet()) {
+                Path folder = repository.resolve(module.getKey());
+                found.put(module.getKey(), Files.isDirectory(folder) ? module.getValue().withCommits(folder) : module.getValue());
+            }
+        }
+        return new ReviewedCode(branch, findCommit(repository), tree, found);
+    }
+
+    /** Null if there is none. */
+    private String findCommit(Path repository) throws IOException, InterruptedException {
         if (commit != null) return commit;
         if (tree == null) return null;
         String commits = Shell.git(repository, "log", "-n", String.valueOf(COMMITS_TO_SEARCH), "--format=%T %H", "HEAD");

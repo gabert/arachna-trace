@@ -32,6 +32,12 @@ public final class Values {
         return value.path("__meta__").path("class").asText("");
     }
 
+    /** Without package and enclosing class; empty when it was not recorded. */
+    public static String simpleClassName(JsonNode value) {
+        String name = className(value);
+        return name.substring(Math.max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1);
+    }
+
     /** The agent replaces values it cannot capture by a marker. */
     public static boolean isMissing(JsonNode value) {
         return value.path("__unreadable").asBoolean() || value.path("__truncated").asBoolean();
@@ -39,6 +45,16 @@ public final class Values {
 
     public static boolean isRepeat(JsonNode value) {
         return value.path("cycle_ref").asBoolean();
+    }
+
+    /** Identity of the object that was recorded in full at another place of the same value. */
+    public static long repeatedId(JsonNode repeat) {
+        return repeat.path("ref_id").asLong(0);
+    }
+
+    /** Hash based sets have no order of their own; it can differ between two equal runs. */
+    public static boolean isUnordered(JsonNode collection) {
+        return className(collection).contains("Hash") && !className(collection).contains("Linked");
     }
 
     /** Recorded elements of a list, set or array, or null for anything else. */
@@ -73,17 +89,17 @@ public final class Values {
     static String summarize(JsonNode parameters) {
         List<String> parts = new ArrayList<>();
         for (JsonNode parameter : parameters) {
-            String part = summaryOf(parameter);
+            String part = parameter.isValueNode() ? text(parameter) : nameOf(parameter);
             if (part != null && !part.isEmpty()) parts.add(part);
         }
         String summary = String.join(", ", parts);
         return summary.length() <= SUMMARY_LIMIT ? summary : summary.substring(0, SUMMARY_LIMIT - 1) + "…";
     }
 
-    private static String summaryOf(JsonNode parameter) {
-        if (parameter.isValueNode()) return text(parameter);
+    /** What a person would call the object: its title, number or the like. Null when it has nothing of that kind. */
+    public static String nameOf(JsonNode object) {
         for (String field : NAMING_FIELDS) {
-            JsonNode name = parameter.get(field);
+            JsonNode name = object.get(field);
             if (name != null && name.isValueNode() && !name.isNull()) return text(name);
         }
         return null;

@@ -181,7 +181,7 @@ public final class ReviewCli {
             for (String file : options.list("copy")) OldVersion.copyLocalFile(repository, old, file);
 
             try (OpenReview review = new OpenReview(output, Report.about(options.get("title"),
-                    CodeVersion.of(repository, base.name(), base.commit(), ""), CodeVersion.of(repository, code.branch(), code.commit(), CodeVersion.now())))) {
+                    CodeVersion.of(repository, base), CodeVersion.of(repository, code, CodeVersion.now())))) {
                 recordAndCompare(review, where, project, old.resolve(repository.relativize(project)), old, changed, oldSource, newSource);
                 Report report = review.report();
                 review.describe(options.get("title"), repository, project, code, base, !where.onServer() ? null
@@ -290,7 +290,7 @@ public final class ReviewCli {
         return new Scenario.Run(recorded, scenario.logOf(name), exitCode, Scenario.countFailedCaptures(scenario.logOf(name)));
     }
 
-    /** With a person at the keyboard, requests can be named and paired on the page until they press Enter. */
+    /** With a person at the keyboard, requests can be named on the page until they press Enter. */
     private void show(OpenReview review, Recordings where) throws IOException, InterruptedException {
         say("Done: " + review.page());
         if (where.onServer()) say("When the code is committed, share it with: java -jar arachna-review.jar keep");
@@ -300,7 +300,7 @@ public final class ReviewCli {
             return;
         }
         if (!Browser.open(review.live())) say("Open the page yourself, no browser could be started.");
-        say("On the page you can name requests and select which ones to compare: " + review.live());
+        say("On the page you can name requests: " + review.live());
         say("Everything is saved at once. Press Enter here when you are done; afterwards the page can only be read.");
         waitForEnter(() -> true);
     }

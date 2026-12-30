@@ -2,11 +2,15 @@ package com.github.gabert.arachna.trace.review;
 
 import com.github.gabert.arachna.trace.review.recording.LiveCalls;
 import com.github.gabert.arachna.trace.review.recording.RecordStore;
+import com.github.gabert.arachna.trace.review.report.LivePage;
 import com.github.gabert.arachna.trace.review.report.ReviewStore;
 import com.github.gabert.arachna.trace.review.report.RunStore;
 import com.github.gabert.arachna.trace.review.report.RunStore.Stored;
 import com.github.gabert.arachna.trace.review.report.SavedRun;
+import com.github.gabert.arachna.trace.review.report.SessionsPage;
+import com.github.gabert.arachna.trace.review.report.ShownRun;
 import com.github.gabert.arachna.trace.review.run.Application;
+import com.github.gabert.arachna.trace.review.run.CodeVersion;
 import com.github.gabert.arachna.trace.review.run.OldVersion;
 import com.github.gabert.arachna.trace.review.run.ReviewException;
 import com.github.gabert.arachna.trace.review.run.ReviewedCode;
@@ -24,6 +28,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 /**
@@ -45,7 +51,15 @@ final class Workbench implements AutoCloseable {
     private final ReviewStore reviews;
     private final Path home;
     /** Reviews whose pages can still be changed, by their folder. */
-    private final Map<Path, OpenReview> open = new HashMap<>();
+    private final Map<Path, OpenReview> open = new ConcurrentHashMap<>();
+    /** The last review of two runs, by their folders. Used by several threads, so only while it is locked. */
+    private final Map<List<String>, Path> compared = new HashMap<>();
+    /** Versions of runs with a commit. They never change, and asking git takes a moment. */
+    private final Map<String, CodeVersion> versions = new ConcurrentHashMap<>();
+    /** The page on which two runs are selected; null until it is opened. */
+    private SessionsPage sessions;
+    /** Set by the thread of a page, for the one that draws the cockpit. */
+    private final AtomicBoolean changedOnPage = new AtomicBoolean();
 
     /** Also read by the thread that watches the code. */
     private volatile Application application;
@@ -165,7 +179,7 @@ final class Workbench implements AutoCloseable {
         try {
             boolean complete = application.endLogging();
             Files.copy(application.log(), runFolder.resolve(SavedRun.LOG));
-            if (live.requests().isEmpty()) return "Nothing was recorded, so no run was saved.";
+            if (live.requests().isEmpty()) return "Nothing was recorded, so no session was saved.";
             Snapshot.link(applicationFolder.resolve(SavedRun.CODE), runFolder.resolve(SavedRun.CODE));
             Scenario.Run run = new Scenario.Run(recorded, runFolder.resolve(SavedRun.LOG), application.exitCode(),
                     Scenario.countFailedCaptures(runFolder.resolve(SavedRun.LOG)));
@@ -221,18 +235,92 @@ final class Workbench implements AutoCloseable {
         return reviews.of(repository, project);
     }
 
+    /** Address of the page on which the user selects two runs to compare. */
+    URI sessionsPage() throws IOException {
+        if (sessions == null) sessions = new SessionsPage(repository.getFileName().toString(), new RunsOnPage());
+        return sessions.address();
+    }
+
     Path compare(Stored before, Stored now) throws IOException, InterruptedException {
         String title = before.run().name().isEmpty() || now.run().name().isEmpty() ? null
                 : before.run().name() + " \u2192 " + now.run().name();
         OpenReview review = OpenReview.of(before, now, title, where, reviews, repository, project);
+        review.offer(new RunsOnPage());
         open.put(review.folder, review);
+        synchronized (compared) {
+            compared.put(List.of(ShownRun.idOf(before), ShownRun.idOf(now)), review.folder);
+        }
         return review.folder;
     }
 
-    /** Address of the page. Names and pairs can be changed on it if it was made since the cockpit was started. */
+    /** Address of the page. Names can be changed and other runs compared on it if it was made since the cockpit was started. */
     URI pageOf(Path review) throws IOException {
         OpenReview changeable = open.get(review);
         return changeable != null ? changeable.live() : review.resolve(ReviewStore.PAGE).toUri();
+    }
+
+    /** True once after a page changed the runs or made a comparison. */
+    boolean wasChangedOnPage() {
+        return changedOnPage.getAndSet(false);
+    }
+
+    /** Used by the threads of the pages. */
+    private final class RunsOnPage implements LivePage.Runs {
+
+        @Override
+        public List<ShownRun> list() throws IOException, InterruptedException {
+            List<ShownRun> shown = new ArrayList<>();
+            for (Stored stored : runs()) shown.add(ShownRun.of(stored, versionOf(stored)));
+            return shown;
+        }
+
+        private CodeVersion versionOf(Stored stored) throws IOException, InterruptedException {
+            CodeVersion known = versions.get(ShownRun.idOf(stored));
+            if (known != null) return known;
+            CodeVersion version = OpenReview.version(stored.run(), repository);
+            if (version.hasCommits()) versions.put(ShownRun.idOf(stored), version);
+            return version;
+        }
+
+        @Override
+        public void name(String id, String text) throws IOException {
+            Stored stored = find(id);
+            stored.run().named(text).write(stored.folder());
+            changedOnPage.set(true);
+        }
+
+        /** The run can be deleted already; then the name is only in the review. */
+        @Override
+        public void nameRequest(String id, long startedAt, long sequence, String text) throws IOException {
+            for (Stored stored : runs()) {
+                if (!ShownRun.idOf(stored).equals(id)) continue;
+                List<SavedRun.Request> requests = stored.run().requests();
+                for (int i = 0; i < requests.size(); i++) {
+                    if (requests.get(i).startedAt() != startedAt || requests.get(i).sequence() != sequence) continue;
+                    stored.run().withRequestNamed(i, text).write(stored.folder());
+                    changedOnPage.set(true);
+                }
+            }
+        }
+
+        /** Going back and forth between runs shows the comparisons that were made already. */
+        @Override
+        public URI compare(String before, String now) throws IOException, InterruptedException {
+            if (before.equals(now)) throw new ReviewException("Select two different sessions.");
+            synchronized (compared) {
+                Path review = compared.get(List.of(before, now));
+                if (review == null || !open.containsKey(review)) {
+                    review = Workbench.this.compare(find(before), find(now));
+                    changedOnPage.set(true);
+                }
+                return pageOf(review);
+            }
+        }
+
+        private Stored find(String id) throws IOException {
+            return runs().stream().filter(stored -> ShownRun.idOf(stored).equals(id)).findFirst()
+                    .orElseThrow(() -> new ReviewException("This session was deleted."));
+        }
     }
 
     void deleteReview(Path review) throws IOException {
@@ -244,6 +332,7 @@ final class Workbench implements AutoCloseable {
     @Override
     public void close() throws IOException, InterruptedException {
         if (application != null) stopApplication();
+        if (sessions != null) sessions.close();
         for (OpenReview review : open.values()) review.close();
     }
 }

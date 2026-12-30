@@ -35,9 +35,7 @@ public final class SourceTree {
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
-                String name = directory.getFileName() == null ? "" : directory.getFileName().toString();
-                boolean skip = !directory.equals(root) && (SKIPPED.contains(name) || name.startsWith("."));
-                return skip ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                return !directory.equals(root) && isSkipped(directory) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
             }
 
             @Override
@@ -51,6 +49,12 @@ public final class SourceTree {
                 return FileVisitResult.CONTINUE;
             }
         });
+    }
+
+    /** True for folders that a build creates and for hidden ones. */
+    public static boolean isSkipped(Path directory) {
+        String name = directory.getFileName() == null ? "" : directory.getFileName().toString();
+        return SKIPPED.contains(name) || name.startsWith(".");
     }
 
     Path root() {

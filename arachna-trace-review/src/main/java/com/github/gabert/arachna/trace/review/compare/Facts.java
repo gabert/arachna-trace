@@ -39,10 +39,6 @@ final class Facts {
         this.left = left;
     }
 
-    static Facts of(Call call) {
-        return of(call, call.values(), Map.of());
-    }
-
     /** @param newNames new names of parameters that were renamed */
     static Facts of(Call call, Recorded values, Map<String, String> newNames) {
         if (call == null) return new Facts(Map.of(), Map.of());
@@ -75,6 +71,12 @@ final class Facts {
         Map<String, String> names = new HashMap<>();
         for (int i = 0; i < gone.size(); i++) names.put(gone.get(i), added.get(i));
         return names;
+    }
+
+    /** The parameter or result a path belongs to, for example "claim" for "claim › payout". */
+    static String rootOf(String path) {
+        int end = path.indexOf(STEP);
+        return end < 0 ? path : path.substring(0, end);
     }
 
     static boolean isOrder(String path) {
@@ -125,8 +127,7 @@ final class Facts {
 
     private static void collectElements(JsonNode list, String path, Map<String, String> facts, Map<Long, String> known) {
         JsonNode elements = Values.elements(list);
-        // Hash based sets have no order of their own; it can differ between two equal runs.
-        boolean unordered = Values.className(list).contains("Hash") && !Values.className(list).contains("Linked");
+        boolean unordered = Values.isUnordered(list);
         if (elements.isEmpty()) {
             facts.put(path, "(empty)");
         } else if (allSimple(elements)) {

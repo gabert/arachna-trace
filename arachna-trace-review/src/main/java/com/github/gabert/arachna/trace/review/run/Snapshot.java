@@ -18,14 +18,19 @@ public final class Snapshot {
     /** Files known to git and all Java files. Other new files are left out, they can contain passwords. */
     public static void take(Path repository, SourceTree source, Path target) throws IOException, InterruptedException {
         Set<String> files = new TreeSet<>(source.paths());
-        String tracked = Shell.git(repository, "-c", "core.quotepath=off", "ls-files", "--cached");
-        if (tracked != null) tracked.lines().forEach(files::add);
+        addTracked(repository, "", files);
+        for (String folder : Repositories.inside(repository)) addTracked(repository.resolve(folder), folder + "/", files);
         Files.createDirectories(target);
         for (String file : files) {
             if (!Files.isRegularFile(repository.resolve(file))) continue;
             Files.createDirectories(target.resolve(file).getParent());
             Files.copy(repository.resolve(file), target.resolve(file), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         }
+    }
+
+    private static void addTracked(Path repository, String place, Set<String> files) throws IOException, InterruptedException {
+        String tracked = Shell.git(repository, "-c", "core.quotepath=off", "ls-files", "--cached");
+        if (tracked != null) tracked.lines().forEach(file -> files.add(place + file));
     }
 
     /** Number of Java files outside of tests that are not the same as in the copy. Files with the same time are not read. */

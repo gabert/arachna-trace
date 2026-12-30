@@ -2,6 +2,7 @@ package com.github.gabert.arachna.trace.review.compare;
 
 import com.github.gabert.arachna.trace.review.compare.Alignment.Pair;
 import com.github.gabert.arachna.trace.review.recording.Call;
+import com.github.gabert.arachna.trace.review.recording.Recorded;
 import com.github.gabert.arachna.trace.review.recording.Recording;
 
 import java.time.Instant;
@@ -39,7 +40,9 @@ public final class Noise {
     /** Learns from two recordings of the same code. */
     public static Noise between(Recording first, Recording second) {
         Noise noise = new Noise(null, null);
-        noise.learn(first.roots(), second.roots());
+        for (Pair<Call> pair : CallPairs.of(first.roots(), second.roots(), Call::methodKey)) {
+            noise.learn(pair, new ObjectHistory(), new ObjectHistory());
+        }
         return noise;
     }
 
@@ -82,15 +85,26 @@ public final class Noise {
         }
     }
 
-    private void learn(List<Call> first, List<Call> second) {
-        for (Pair<Call> pair : CallPairs.of(first, second, Call::methodKey)) {
-            if (pair.before() == null || pair.now() == null) continue;
-            Facts a = Facts.of(pair.before());
-            Facts b = Facts.of(pair.now());
-            addDifferences(pair.now(), a.received, b.received);
-            addDifferences(pair.now(), a.left, b.left);
-            learn(pair.before().children, pair.now().children);
+    private void learn(Pair<Call> pair, ObjectHistory objectsFirst, ObjectHistory objectsSecond) {
+        Call first = pair.before();
+        Call second = pair.now();
+        Recorded valuesFirst = first == null ? null : first.values();
+        Recorded valuesSecond = second == null ? null : second.values();
+        boolean both = first != null && second != null;
+        if (both) {
+            Facts a = Facts.of(first, valuesFirst, Map.of());
+            Facts b = Facts.of(second, valuesSecond, Map.of());
+            addDifferences(second, a.received, b.received);
+            addDifferences(second, a.left, b.left);
         }
+        objectsFirst.enter(valuesFirst);
+        objectsSecond.enter(valuesSecond);
+        List<Call> none = List.of();
+        for (Pair<Call> inner : CallPairs.of(first == null ? none : first.children, second == null ? none : second.children, Call::methodKey)) {
+            learn(inner, objectsFirst, objectsSecond);
+        }
+        Pair<Map<String, String>> changed = ObjectHistory.leave(objectsFirst, valuesFirst, objectsSecond, valuesSecond);
+        if (both) addDifferences(second, changed.before(), changed.now());
     }
 
     private void addDifferences(Call call, Map<String, String> a, Map<String, String> b) {

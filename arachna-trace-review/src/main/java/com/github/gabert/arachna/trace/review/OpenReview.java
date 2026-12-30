@@ -39,7 +39,7 @@ import java.util.stream.Stream;
 
 /**
  * A finished review that can still be changed: on its page the user names
- * requests and selects which ones to compare, until the review is closed.
+ * requests and runs, until the review is closed.
  */
 final class OpenReview implements AutoCloseable {
 
@@ -50,6 +50,7 @@ final class OpenReview implements AutoCloseable {
     private final List<Path> temporary = new ArrayList<>();
     private LivePage.Comparer comparer;
     private LivePage live;
+    private LivePage.Runs runs;
 
     OpenReview(Path folder, Report report) {
         this.folder = folder;
@@ -77,7 +78,7 @@ final class OpenReview implements AutoCloseable {
             Recording old = review.load(review.report.before);
             Recording current = review.load(review.report.now);
             review.compare(old, current, Noise.byForm(old, current), changed, oldSource, newSource);
-            review.report.use(first, second);
+            review.report.use(before, now);
             review.describe(title, repository, project, second.code(), first.base(), !where.onServer() ? null
                     : Stream.of(first, second).flatMap(run -> ids(run.onServer()).stream()).toList());
             return review;
@@ -89,8 +90,8 @@ final class OpenReview implements AutoCloseable {
     }
 
     /** Code that was committed only after it ran is known by that commit. */
-    private static CodeVersion version(SavedRun run, Path repository) throws IOException, InterruptedException {
-        return CodeVersion.of(repository, run.code().branch(), run.code().findCommit(repository), run.created());
+    static CodeVersion version(SavedRun run, Path repository) throws IOException, InterruptedException {
+        return CodeVersion.of(repository, run.code().withCommits(repository), run.created());
     }
 
     private static List<String> ids(List<RecordedRun> runs) {
@@ -151,6 +152,7 @@ final class OpenReview implements AutoCloseable {
     /** Writes the page and the facts next to it. */
     void describe(String title, Path repository, Path project, ReviewedCode code, OldVersion.Base base, Collection<String> runsOnServer)
             throws IOException, InterruptedException {
+        report.repository = repository.getFileName().toString();
         report.write(folder);
         new ReviewFacts(folder.getFileName().toString(), title, OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(),
                 OldVersion.userOf(repository), OldVersion.addressOf(repository), ReviewFacts.folder(repository, project),
@@ -161,9 +163,14 @@ final class OpenReview implements AutoCloseable {
         return folder.resolve(ReviewStore.PAGE);
     }
 
-    /** Address of the page on which names and pairs can be changed. */
+    /** Lets the user select any two of these runs on the page. */
+    void offer(LivePage.Runs savedRuns) {
+        runs = savedRuns;
+    }
+
+    /** Address of the page on which names can be changed. */
     URI live() throws IOException {
-        if (live == null) live = new LivePage(report, folder, comparer);
+        if (live == null) live = new LivePage(report, folder, comparer, runs);
         return live.address();
     }
 

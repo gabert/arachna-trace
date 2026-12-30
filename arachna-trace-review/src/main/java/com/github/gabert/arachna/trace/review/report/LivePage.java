@@ -1,94 +1,61 @@
 package com.github.gabert.arachna.trace.review.report;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.gabert.arachna.trace.review.compare.Alignment.Pair;
 import com.github.gabert.arachna.trace.review.compare.Comparison;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import com.github.gabert.arachna.trace.review.recording.Call;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.UUID;
 
 /**
- * The page while the review tool still runs. The user names requests and
- * selects which ones to compare; every decision is saved in the page's file,
- * so what is shared later looks the same. Reachable from this computer only.
+ * The page of a comparison while the review tool still runs. The user names
+ * runs and requests and selects two other runs to compare; names are saved in
+ * the page's file, so what is shared later looks the same.
  */
-public final class LivePage implements AutoCloseable {
+public final class LivePage extends PageServer {
 
     /** Compares the recordings again with the pairs the user selected. */
     public interface Comparer {
         Comparison compare(List<Pair<Integer>> chosen) throws IOException;
     }
 
-    private static final ObjectMapper JSON = new ObjectMapper();
-    private static final int MAX_NAME = 80;
-
     private final Report report;
     private final Path folder;
     private final Comparer comparer;
-    private final HttpServer server;
-    /** Other programs and web pages cannot guess the address. */
-    private final String path = "/" + UUID.randomUUID() + "/";
+    private final Runs runs;
 
-    public LivePage(Report report, Path folder, Comparer comparer) throws IOException {
+    /** @param runs null when only the two runs of this page are known */
+    public LivePage(Report report, Path folder, Comparer comparer, Runs runs) throws IOException {
+        super(runs);
         this.report = report;
         this.folder = folder;
         this.comparer = comparer;
-        this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-        server.createContext(path, this::answer);
-        server.start();
-    }
-
-    public URI address() {
-        return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path);
+        this.runs = runs;
+        start();
     }
 
     @Override
-    public void close() {
-        server.stop(0);
+    String page() throws IOException, InterruptedException {
+        return report.page(true, runs == null ? List.of() : runs.list());
     }
 
-    /** One request at a time: the server has a single thread. */
-    private void answer(HttpExchange exchange) throws IOException {
-        int status = 200;
-        String type = "text/plain";
-        String text = "";
-        try {
-            String action = exchange.getRequestURI().getPath().substring(path.length());
-            boolean post = exchange.getRequestMethod().equals("POST");
-            // Always read, even when it is refused: otherwise the connection can be cut before the answer arrives.
-            byte[] content = exchange.getRequestBody().readAllBytes();
-            if (!post && action.isEmpty()) {
-                type = "text/html";
-                text = report.page(true);
-            } else if (post && action.equals("pair")) {
-                pair(JSON.readTree(content));
-            } else if (post && action.equals("name")) {
-                name(JSON.readTree(content));
-            } else {
-                status = 404;
+    @Override
+    boolean change(String action, JsonNode wanted) throws IOException {
+        switch (action) {
+            case "pair" -> pair(wanted);
+            case "name" -> name(wanted);
+            default -> {
+                return false;
             }
-        } catch (IllegalArgumentException wrong) {
-            status = 400;
-            text = wrong.getMessage();
-        } catch (IOException | RuntimeException problem) {
-            status = 500;
-            text = problem.toString();
         }
-        byte[] body = text.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
-        exchange.getResponseHeaders().set("Cache-Control", "no-store");
-        exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
-        if (body.length > 0) exchange.getResponseBody().write(body);
-        exchange.close();
+        return true;
+    }
+
+    @Override
+    void runWasNamed(String id, String name) throws IOException {
+        if (report.nameRun(id, name)) report.write(folder);
     }
 
     /** {"before": 3, "now": 5} compares these two; the other requests are paired again without them. */
@@ -106,12 +73,16 @@ public final class LivePage implements AutoCloseable {
 
     /** {"before": 3, "text": "Renewal"} names a request of the old run, "now" one of the new run; an empty text removes the name. */
     private void name(JsonNode wanted) throws IOException {
-        String text = wanted.path("text").asText().strip();
-        if (text.length() > MAX_NAME) throw new IllegalArgumentException("The name is too long.");
+        String text = nameIn(wanted);
         boolean ofOldRun = wanted.has("before");
         int request = ofOldRun ? position(wanted, "before", report.comparison.requestsBefore) : position(wanted, "now", report.comparison.requestsNow);
         report.choices.name(ofOldRun, request, text);
         report.write(folder);
+        String run = report.run(ofOldRun).id();
+        if (runs != null && run != null) {
+            Call call = (ofOldRun ? report.comparison.requestsBefore : report.comparison.requestsNow).get(request);
+            runs.nameRequest(run, call.startedAt, call.sequence, text);
+        }
     }
 
     private static int position(JsonNode wanted, String run, List<?> requests) {

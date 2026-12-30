@@ -67,8 +67,8 @@ public record ReviewFacts(String review, String title, String created, String ru
         Files.writeString(review.resolve(FILE), JSON.writeValueAsString(this) + "\n");
     }
 
-    ReviewFacts kept(String commit, String ticket, String pullRequest) {
+    ReviewFacts kept(ReviewedCode committed, String ticket, String pullRequest) {
         return new ReviewFacts(review, title, created, runBy, repository, folder,
-                new ReviewedCode(code.branch(), commit, code.tree()), base, scenario, byHand, runs, ticket, pullRequest);
+                committed, base, scenario, byHand, runs, ticket, pullRequest);
     }
 }
