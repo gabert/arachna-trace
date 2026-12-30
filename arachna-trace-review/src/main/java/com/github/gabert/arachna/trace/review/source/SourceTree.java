@@ -156,6 +156,18 @@ public final class SourceTree {
         return name.substring(0, name.lastIndexOf('.'));
     }
 
+    /** Method name of a key returned by {@link #changedSince}; {@code <init>} for constructors, {@code <fields>} for fields. */
+    public static String nameOf(String key) {
+        return key.substring(classOf(key).length() + 1).replaceAll("\\(.*", "");
+    }
+
+    /** True for code the agent does not record: the recording cannot tell whether it ran. */
+    public static boolean isNeverRecorded(String key) {
+        int open = key.indexOf('(');
+        int parameters = open < 0 || key.startsWith("()", open) ? 0 : key.substring(open).split(",").length;
+        return SourceParser.isNeverRecorded(nameOf(key), parameters);
+    }
+
     /** Packages of the production code, e.g. {@code com.acme.renewal}. */
     public Set<String> mainPackages() {
         Map<String, String> commonByStart = new TreeMap<>();

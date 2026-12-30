@@ -33,7 +33,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -46,8 +45,8 @@ public final class Report {
     /** A browser cannot open a page with all values of very many calls. */
     private static final int MANY_ROWS = 5_000;
     private static final int MAX_VALUES_OF_MANY_ROWS = 20;
-    /** Of more changes outside of the recorded calls only the names are listed. */
-    private static final int MAX_CODE_OUTSIDE = 500;
+    /** Of more changed methods without a recorded call only the names are listed. */
+    private static final int MAX_CODE_NOT_RECORDED = 500;
 
     /**
      * @param request number of the first request that started after the checkpoint
@@ -78,6 +77,8 @@ public final class Report {
     public String repository = "";
     /** Folder of the module with the source of a class, or null. Used for calls whose location does not tell the module. */
     public UnaryOperator<String> moduleOf;
+    /** The same in the old version only. */
+    public UnaryOperator<String> oldModuleOf = className -> null;
     public Modules modules;
 
     private final String title;
@@ -159,7 +160,7 @@ public final class Report {
     /** The page before two runs are selected: it has the runs and nothing that is compared. */
     static String pageOfRuns(String repository, List<ShownRun> runs) throws IOException {
         ObjectNode data = JSON.createObjectNode().put("title", "Sessions of " + repository).put("repository", repository).put("live", true);
-        for (String empty : List.of("rows", "requests", "modules", "allModules", "outsideFlow", "repositories", "noise")) data.putArray(empty);
+        for (String empty : List.of("rows", "requests", "allModules", "changes", "repositories", "noise")) data.putArray(empty);
         ObjectNode checkpoints = data.putObject("checkpoints");
         checkpoints.putArray("b");
         checkpoints.putArray("a");
@@ -184,7 +185,6 @@ public final class Report {
         compared.set("a", runNow.data());
         data.put("exitBefore", before.exitCode()).put("exitNow", now.exitCode());
         data.put("lost", before.failedCaptures() + now.failedCaptures() + damaged);
-        addChangedMethods(data);
         noise.forEach(data.putArray("noise")::add);
         ArrayNode outside = data.putArray("outside");
         modulesFromOutside.forEach(folder -> outside.add(folderName(folder)));
@@ -199,6 +199,7 @@ public final class Report {
         comparison.sources.forEach((key, source) -> {
             if (used.contains(key)) code.set(key, code(source));
         });
+        addChangedCode(data, code);
         return data;
     }
 
@@ -230,36 +231,48 @@ public final class Report {
                 .max(Comparator.comparingInt(String::length)).orElse("");
     }
 
-    private void addChangedMethods(ObjectNode data) throws IOException {
-        Map<String, Integer> changesIn = new TreeMap<>();
+    /** Every changed method, constructor and block of fields, whether it ran or not. */
+    private void addChangedCode(ObjectNode data, ObjectNode code) throws IOException {
         Map<String, String> moduleOfClass = new HashMap<>();
         for (Row row : comparison.rows) moduleOfClass.putIfAbsent(row.either().className, moduleName(row.either()));
-        Set<String> recorded = new HashSet<>();
-        comparison.sources.forEach((key, source) -> {
-            if (source.before() != null) recorded.add(source.before().key());
-            if (source.now() != null) recorded.add(source.now().key());
+        Map<String, String> shown = new HashMap<>();
+        code.fieldNames().forEachRemaining(key -> {
+            Pair<MethodSource> source = comparison.sources.get(key);
+            if (source.now() != null) shown.put(source.now().key(), key);
+            else if (source.before() != null) shown.put(source.before().key(), key);
         });
-        ArrayNode outside = data.putArray("outsideFlow");
+        ArrayNode changes = data.putArray("changes");
+        int codeAdded = 0;
         for (String key : changed) {
             if (!matches.newKey(key).equals(key)) continue; // listed under its new name
-            String className = SourceTree.classOf(key);
-            String module = moduleOfClass.containsKey(className) ? moduleOfClass.get(className) : moduleName(className);
-            if (recorded.contains(key)) changesIn.merge(module, 1, Integer::sum);
-            else outside.add(outsideFlow(key, module, outside.size() < MAX_CODE_OUTSIDE));
+            Pair<MethodSource> source = shown.containsKey(key) ? comparison.sources.get(shown.get(key)) : comparison.sourceOfChange(key);
+            ObjectNode change = change(key, source, moduleOfClass);
+            if (shown.containsKey(key)) change.put("key", shown.get(key));
+            else if (codeAdded++ < MAX_CODE_NOT_RECORDED) change.set("lines", code(source).get("lines"));
+            changes.add(change);
         }
-        ArrayNode changedModules = data.putArray("modules");
-        changesIn.forEach((module, count) -> changedModules.addArray().add(module).add(count));
     }
 
-    /** A change without a recorded call. unknown: constructors and fields are never recorded, so it may have run. */
-    private ObjectNode outsideFlow(String key, String module, boolean withCode) throws IOException {
-        ObjectNode node = withCode ? code(comparison.sourceOutside(key)) : JSON.createObjectNode();
-        boolean constructor = key.contains(".<init>(");
-        boolean fields = key.endsWith(".<fields>");
-        String name = displayName(key);
-        if (constructor) name = name.replace(".<init>", "") + " constructor";
-        if (fields) name = name.replace(".<fields>", "") + " fields";
-        return node.put("name", name).put("mod", module).put("unknown", constructor || fields);
+    /** The same names as in a row. ran: number of recorded calls, old and new; missing when the agent does not record such code. */
+    private ObjectNode change(String key, Pair<MethodSource> source, Map<String, String> moduleOfClass) {
+        String className = SourceTree.classOf(key);
+        String module = moduleOfClass.containsKey(className) ? moduleOfClass.get(className) : moduleName(className);
+        ObjectNode node = JSON.createObjectNode().put("mod", module).put("cls", simpleName(className)).put("name", SourceTree.nameOf(key));
+        if (source.before() == null) node.put("added", true);
+        else if (source.now() == null) node.put("removed", true);
+        else if (!matches.sameCode(source.before(), source.now())) node.put("cc", true);
+        else if (!SourceTree.sameCode(source.before(), source.now())) node.put("names", true);
+        String oldKey = matches.oldKey(key);
+        String oldFolder = oldModuleOf.apply(SourceTree.classOf(oldKey));
+        boolean otherModule = source.before() != null && source.now() != null && oldFolder != null && !oldFolder.equals(moduleOf.apply(className));
+        if (!oldKey.equals(key) || otherModule) {
+            node.putObject("was").put("name", SourceTree.nameOf(oldKey)).put("cls", simpleName(SourceTree.classOf(oldKey)))
+                    .put("mod", oldFolder == null || oldFolder.isEmpty() ? "" : folderName(oldFolder)).put("maybe", !matches.isCertain(key));
+        }
+        int before = comparison.recordedCalls(source.before(), true);
+        int now = comparison.recordedCalls(source.now(), false);
+        if (before + now > 0 || !SourceTree.isNeverRecorded(key)) node.putArray("ran").add(before).add(now);
+        return node;
     }
 
     /** Name of the module's folder; empty for a project without modules. */
@@ -277,14 +290,6 @@ public final class Report {
     private static String folderName(String folder) {
         if (folder.isEmpty()) return "top folder";
         return folder.substring(folder.lastIndexOf('/', folder.length() - 2) + 1, folder.length() - 1);
-    }
-
-    /** "com.acme.Rating.round(BigDecimal)" becomes "Rating.round". */
-    private static String displayName(String key) {
-        int open = key.indexOf('(');
-        String name = open < 0 ? key : key.substring(0, open);
-        int method = name.lastIndexOf('.');
-        return name.substring(name.lastIndexOf('.', method - 1) + 1);
     }
 
     private Set<String> addRows(ObjectNode data) {
@@ -308,9 +313,7 @@ public final class Report {
             }
             newIndex[i] = target.size();
             used.add(row.key);
-            ObjectNode node = row(row, row.parent < 0 ? -1 : newIndex[row.parent], limit);
-            if (row.unexplained && classStateChanged(row.either().className)) node.put("state", true);
-            target.add(node);
+            target.add(row(row, row.parent < 0 ? -1 : newIndex[row.parent], limit));
         }
         addRequests(data, newIndex, equalInRoot);
         ObjectNode checkpoints = data.putObject("checkpoints");
@@ -318,11 +321,6 @@ public final class Report {
         addCheckpoints(checkpoints.putArray("a"), checkpointsNow, false, newIndex);
         data.put("equalCallsLeftOut", !all);
         return used;
-    }
-
-    private boolean classStateChanged(String className) {
-        return changed.contains(className + ".<fields>")
-                || changed.stream().anyMatch(key -> key.startsWith(className + ".<init>("));
     }
 
     private void addRequests(ObjectNode data, int[] newIndex, int[] equalInRoot) {

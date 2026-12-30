@@ -13,7 +13,9 @@ import com.github.gabert.arachna.trace.review.source.SourceTree;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -59,6 +61,8 @@ public final class Comparison {
     private final SourceTree newSource;
     private final MethodMatches matches;
     private final Map<String, String> keys = new HashMap<>();
+    private final Map<String, Integer> callsBefore;
+    private final Map<String, Integer> callsNow;
     /** The objects of the request that is being compared. */
     private ObjectHistory objectsBefore;
     private ObjectHistory objectsNow;
@@ -78,6 +82,8 @@ public final class Comparison {
         this.requestsBefore = requests(before);
         this.requestsNow = requests(now);
         addRequests(chosen);
+        this.callsBefore = countCalls(requestsBefore, true);
+        this.callsNow = countCalls(requestsNow, false);
     }
 
     /** A test that drives the program is not a request itself; the calls it makes are. */
@@ -181,8 +187,27 @@ public final class Comparison {
         return source;
     }
 
-    /** Old and new source of a changed method that was not recorded. */
-    public Pair<MethodSource> sourceOutside(String key) throws IOException {
+    /** Counts all recorded calls. The rows leave out those around a common start of two requests. */
+    private Map<String, Integer> countCalls(List<Call> requests, boolean ofOldRun) throws IOException {
+        Map<String, Integer> calls = new HashMap<>();
+        Deque<Call> open = new ArrayDeque<>(requests);
+        while (!open.isEmpty()) {
+            Call call = open.pop();
+            Pair<MethodSource> source = sourceOf(keyOf(call));
+            MethodSource method = ofOldRun ? source.before() : source.now();
+            if (method != null) calls.merge(method.key(), 1, Integer::sum);
+            open.addAll(call.children);
+        }
+        return calls;
+    }
+
+    /** Number of recorded calls of a method in all requests of the old or the new run. */
+    public int recordedCalls(MethodSource method, boolean inOldRun) {
+        return method == null ? 0 : (inOldRun ? callsBefore : callsNow).getOrDefault(method.key(), 0);
+    }
+
+    /** Old and new source of a changed method, by its key in the new version. */
+    public Pair<MethodSource> sourceOfChange(String key) throws IOException {
         return new Pair<>(oldSource.findExactly(matches.oldKey(key)), newSource.findExactly(key));
     }
 

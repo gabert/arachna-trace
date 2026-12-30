@@ -4,7 +4,9 @@ import com.github.gabert.arachna.trace.review.compare.Row.Change;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The compared values of one call.
@@ -23,11 +25,20 @@ public record Changes(List<Change> shown, int total, int different) {
         return new Changes(all, all.size(), (int) all.stream().filter(Change::differs).count());
     }
 
-    /** Different values first, then those closest to the top of the object, and long texts cut. */
+    /**
+     * Different values first, then those closest to the top of the object, and long texts cut.
+     * The most important value of each object comes before all others, so that no object is missing.
+     */
     Changes shortened(int limit) {
         List<Change> sorted = new ArrayList<>(shown);
         sorted.sort(Comparator.comparing((Change change) -> !change.differs())
                 .thenComparing(change -> change.path().split(" › ").length));
+        Set<String> objects = new HashSet<>();
+        Set<Change> mostImportant = new HashSet<>();
+        for (Change change : sorted) {
+            if (objects.add(Facts.rootOf(change.path()))) mostImportant.add(change);
+        }
+        sorted.sort(Comparator.comparing(change -> !mostImportant.contains(change)));
         List<Change> kept = new ArrayList<>(Math.min(limit, sorted.size()));
         for (Change change : sorted.subList(0, Math.min(limit, sorted.size()))) {
             int start = change.differs() ? firstDifference(change.before(), change.now()) : 0;

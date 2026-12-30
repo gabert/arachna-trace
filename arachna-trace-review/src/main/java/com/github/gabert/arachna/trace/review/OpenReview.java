@@ -144,6 +144,7 @@ final class OpenReview implements AutoCloseable {
         report.projectModules = newSource.allModules();
         report.modules = new Modules(newSource, oldSource);
         report.moduleOf = className -> moduleOf(className, oldSource, newSource);
+        report.oldModuleOf = oldSource::moduleOf;
         comparer = chosen -> new Comparison(before.roots(), now.roots(), noise, oldSource, newSource, report.matches, chosen);
         report.comparison = comparer.compare(List.of());
         report.noise = noise.values();

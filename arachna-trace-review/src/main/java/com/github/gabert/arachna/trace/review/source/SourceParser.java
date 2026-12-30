@@ -70,6 +70,7 @@ final class SourceParser {
         StringBuilder fields = new StringBuilder();
         List<String> fieldLines = new ArrayList<>();
         int firstField = 0;
+        int lastLine = 0;
         Set<String> recordable = type.getMembers().stream()
                 .filter(member -> member instanceof MethodTree method && isRecordable(method))
                 .map(member -> shape(((MethodTree) member).getName(), ((MethodTree) member).getParameters().size()))
@@ -85,7 +86,10 @@ final class SourceParser {
                 if (source == null) continue;
                 if (firstField == 0) firstField = source.firstLine();
                 fields.append(source.canonical()).append('\n');
-                fieldLines.addAll(source.lines());
+                // Several fields can share a line, above all those of a record.
+                int known = Math.min(Math.max(0, lastLine - source.firstLine() + 1), source.lines().size());
+                fieldLines.addAll(source.lines().subList(known, source.lines().size()));
+                lastLine = Math.max(lastLine, source.firstLine() + source.lines().size() - 1);
             }
         }
         if (firstField > 0) {
@@ -100,10 +104,14 @@ final class SourceParser {
         String name = method.getName().toString();
         int parameters = method.getParameters().size();
         boolean variable = parameters > 0 && method.getParameters().get(parameters - 1).toString().contains("...");
-        return method.getBody() != null && !variable
-                && !(parameters == 0 && (name.startsWith("get") || name.startsWith("is")))
-                && !(parameters == 1 && name.startsWith("set"))
-                && !Set.of(CONSTRUCTOR, "toString", "equals", "hashCode").contains(name);
+        return method.getBody() != null && !variable && !isNeverRecorded(name, parameters);
+    }
+
+    /** The agent leaves out constructors, getters, setters and the methods every object has. */
+    static boolean isNeverRecorded(String name, int parameters) {
+        return parameters == 0 && (name.startsWith("get") || name.startsWith("is"))
+                || parameters == 1 && name.startsWith("set")
+                || Set.of(FIELDS, CONSTRUCTOR, "toString", "equals", "hashCode").contains(name);
     }
 
     private static String shape(CharSequence name, int parameters) {

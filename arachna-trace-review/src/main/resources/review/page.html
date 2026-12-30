@@ -23,7 +23,7 @@ h1{margin:0;overflow-wrap:anywhere;background:var(--soft);padding:14px var(--g) 
 #overview{border-bottom:22px solid light-dark(#dfe2e8,#090a0d)}
 .unselected #overview{border-bottom:1px solid var(--line)}
 /* The result belongs to the selected sessions: without two of them, or with two others, there is none. */
-.unselected :is(#title,#trust,#pair,.bar,.main,#outside,#foot){display:none}
+.unselected :is(#title,#trust,#pair,.bar,.main,#changes,#foot){display:none}
 #trust{margin:0;padding:12px var(--g) 18px;overflow-wrap:anywhere;display:grid;align-content:start;gap:12px}
 #trust dt{font-weight:600}
 #trust dd{margin:0;max-width:80ch}
@@ -47,14 +47,12 @@ button{cursor:pointer}
 .bar>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:8px var(--g)}
 .bar>div:first-child{border-right:1px solid var(--line)}
 #which{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bar h3{margin:0;font-size:15px;font-weight:600}
 .bar label{display:flex;align-items:center;gap:8px;cursor:pointer} #which label{cursor:default}
 .bar :is(button,select),.seg button{min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:14px;text-decoration:none}
 .bar :is(button,select):hover:enabled,.seg button:hover{border-color:var(--mute)}
 #which .more{min-height:32px} #which .more:hover{text-decoration:none} #which [type=text]{min-height:32px;border-radius:6px;width:200px;flex:0 1 auto}
 #request{max-width:min(100%,520px);font-variant-numeric:tabular-nums}
-#steps{font-variant-numeric:tabular-nums}
-#steps{gap:8px} #steps>span{margin-left:12px}
-#steps button:disabled{color:var(--mute);opacity:.6;cursor:default}
 .bar input{appearance:none;width:14px;height:14px;margin:0;border:1.5px solid var(--mute);border-radius:2px;background:var(--bg)}
 .bar input:checked{border-color:var(--link);background:linear-gradient(var(--bg),var(--bg)) center/6px 6px no-repeat var(--link)}
 select{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px;max-width:min(100%,560px)}
@@ -97,39 +95,51 @@ select{border:1px solid var(--line);border-radius:6px;background:var(--bg);paddi
 .r{position:relative;display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
 .r.on{background:var(--sel)}
 .r:not(.on):hover{background:var(--soft)}
-.r.add{background:var(--add)}
-.r.del{background:var(--del)}
+/* A call that ran in one session only. Its code can be the same: that is what the column "Code" is for. */
+.r.add,.legend>.add{background:var(--add)}
+.r.del,.legend>.del{background:var(--del)}
 .r.add.on,.r.del.on{background:var(--sel);box-shadow:inset 5px 0 var(--sign)}
 .r.add:not(.on):hover,.r.del:not(.on):hover{background:color-mix(in srgb,var(--sign) 22%,var(--bg))}
 .r.add,.sign.add{--sign:light-dark(#1a7f37,#57c274)}
 .r.del,.sign.del{--sign:light-dark(#b3261e,#ff8f87)}
 .sign{color:var(--sign);font:600 15px/1 "IBM Plex Mono",Consolas,ui-monospace,monospace}
-.r .sign{position:absolute;left:calc(var(--g) - 14px);top:14px;pointer-events:none}
-.mark{position:relative;display:flex;align-items:center;gap:12px;padding:5px 12px 5px calc(var(--g) + min(var(--d,0),14)*var(--step));border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.r,.mark{--lead:calc(var(--mod,0px) + 24px)}
+.mark{position:relative;display:flex;align-items:center;gap:12px;padding:5px 12px 5px calc(var(--g) + var(--lead) + min(var(--d,0),14)*var(--step));border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
 .mark::after{content:"";flex:1;border-top:2px solid var(--line)}
 .mark b{color:var(--ink);font-weight:600}
-.pick{flex:1;border:0;background:none;text-align:left;padding:9px 12px 9px calc(var(--g) + min(var(--d),14)*var(--step));display:flex;flex-wrap:wrap;gap:0 18px;justify-content:space-between;align-items:baseline}
-.nm{flex:1 1 150px}
+.pick{flex:1;border:0;background:none;text-align:left;padding:9px 12px 9px var(--g)}
+.pick :is(.nm,.sub){padding-left:calc(min(var(--d),14)*var(--step))}
+/* Separate facts about a call: the row tells whether it ran in both sessions, and each column has one meaning. */
+/* Module, sign, method, code, return value, changed objects. The first width is that of the longest module name. */
+.pick,.heads>div{display:grid;grid-template-columns:var(--mod,0px) 24px minmax(0,1fr) 90px 17cqw 19cqw;align-items:baseline;overflow-wrap:anywhere}
+.nm{grid-column:3;padding-right:16px} .code{padding-right:12px}
+.heads>div{flex:1;padding:7px 12px 7px var(--g);font-size:13px;color:var(--mute)}
+.pick .code{font:13px/1.5 "IBM Plex Sans","Segoe UI",system-ui,sans-serif}
+#tree{container-type:inline-size}
+@container(max-width:1080px){.pick,.heads>div{grid-template-columns:var(--mod,0px) 24px 18cqw minmax(0,1fr) minmax(0,1fr)}.nm{grid-column:3/-1}:is(.pick,.heads) .code{grid-column:3}.pick .code{padding-left:calc(min(var(--d),14)*var(--step))}}
+@container(max-width:560px){.r,.mark,.heads{--mod:0px}.md{grid-column:1/-1}.sg{grid-column:2}.heads .md{display:none}}
 .nm i{font-style:normal;color:var(--mute)}
 .nm b{font-weight:600}
 .quiet b{font-weight:400}
-.legend{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;flex-wrap:wrap;gap:0 24px;margin:0;padding:10px var(--g);font-size:13px;color:var(--mute);border-bottom:1px solid var(--line)}
-.legend .dot{margin-right:7px}
+.top{position:sticky;top:0;z-index:1;background:var(--bg)}
+.heads{display:flex;border-bottom:1px solid var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:0 24px;margin:0;padding:10px var(--g);font-size:13px;color:var(--mute);border-bottom:1px solid var(--line)}
+.legend .dot{margin-right:7px} .legend>:is(.add,.del){color:var(--ink);padding:0 10px;border-radius:3px}
 .mod{font:13px/1.4 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-right:6px;white-space:nowrap;display:inline-block}
 .mod.tint{background:light-dark(oklch(.94 .05 var(--h)),oklch(.33 .07 var(--h)));border-color:light-dark(oklch(.7 .11 var(--h)),oklch(.58 .11 var(--h)));color:light-dark(oklch(.34 .09 var(--h)),oklch(.93 .04 var(--h)))}
 .mod.solid{background:light-dark(oklch(.44 .11 var(--h)),oklch(.8 .1 var(--h)));border-color:transparent;color:light-dark(#fff,#14161b)}
 .mod.dashed{background:var(--bg);border:1px dashed light-dark(oklch(.5 .13 var(--h)),oklch(.75 .12 var(--h)));color:light-dark(oklch(.4 .11 var(--h)),oklch(.86 .08 var(--h)))}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--hot);margin-right:9px}
 .dot.o{background:none;border:2px solid var(--hot)}
-.val{text-align:right;flex:0 1 auto}
+.val{min-width:0;padding-right:12px}
 .val s{text-decoration:none;color:var(--mute)}
-.val .got,.val .one{display:block}
+.val .one{display:block}
 .val .object{margin-right:8px}
 .l b small{font-size:13px;font-weight:400;color:var(--mute)}
 .val small,.sub{font-size:13px;color:var(--mute)}
-.sub{flex:1 0 100%;font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
+.sub{grid-column:3/-1;font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
 .sub.warn{color:var(--hot)}
-.thread{position:absolute;pointer-events:none;top:-1px;bottom:0;left:calc(var(--g) + min(var(--x),14)*var(--step) + 3px);border-left:2px solid var(--mute)}
+.thread{position:absolute;pointer-events:none;top:-1px;bottom:0;left:calc(var(--g) + var(--lead) + min(var(--x),14)*var(--step) + 3px);border-left:2px solid var(--mute)}
 .thread.end{bottom:auto;height:21px;width:calc(var(--step) - 7px);border-bottom:2px solid var(--mute);border-bottom-left-radius:5px}
 .fold{border:0;background:none;color:var(--link);padding:0 12px 0 0;font-size:14px;width:108px;text-align:right;flex:none}
 .hot{color:var(--hot);font-weight:600}
@@ -137,37 +147,52 @@ select{border:1px solid var(--line);border-radius:6px;background:var(--bg);paddi
 .none{color:var(--mute)}
 #pane h2,.inl h2{margin:0;font-size:16px;font-weight:600}
 #pane h3,.inl h3{font-size:15px;font-weight:600;margin:20px 0 6px}
+/* The heading stays visible above a long table, and with it the button that hides the equal values. */
+.title{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;margin-top:14px;padding:6px 0;background:var(--bg)} #pane .title{position:sticky;top:-18px} :is(#pane,.inl) .title h3{margin:0}
 .why{margin:4px 0 14px;max-width:70ch}
 .inl{padding:14px var(--g) 22px;border-bottom:1px solid var(--line)}
-.tabs{flex-wrap:wrap;margin:0 0 18px}
-#outside h2{margin:0;font-size:16px;font-weight:600}
-#outside:not(:empty){padding:18px var(--g) 28px;border-top:6px solid var(--soft)}
+#changes{padding:18px var(--g) 28px;border-bottom:22px solid light-dark(#dfe2e8,#090a0d)}
+#changes>*{max-width:1200px} #changes h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;margin:0;font-size:18px;font-weight:600} #changes .more{font-size:15px;font-weight:400}
 .of{margin:18px 0 4px}
 summary{cursor:pointer;padding:7px 0}
-summary~.src{margin:2px 0 10px}
+/* All code changes: name, code, recorded calls. */
+.change{display:grid;grid-template-columns:18px minmax(0,1fr) 230px 130px;align-items:baseline;gap:0 10px;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.change small{display:block;font-size:13px;color:var(--mute);font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
+.change.names{font-size:13px;color:var(--mute)}
+summary.change{cursor:pointer;list-style:none} summary.change::-webkit-details-marker{display:none}
+.members{margin:0 0 10px 28px} .change b{font-weight:600}
+summary.change:hover{background:var(--soft)}
+summary.change::before{content:"▸";color:var(--link)} [open]>summary.change::before{content:"▾"}
+summary~.src{margin:8px 0 14px}
+@media(max-width:560px){.change{grid-template-columns:18px minmax(0,1fr) 90px 80px}.members{margin-left:12px}}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;max-width:1100px;table-layout:fixed}
 th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--line);vertical-align:top;font-weight:400}
 thead th{color:var(--mute)}
 thead th:first-child{width:38%}
 td.hot{font-weight:600}
-.src{border:1px solid var(--line);border-radius:6px;padding:6px 0}
-.l{display:flex;flex-wrap:wrap;min-height:26px;line-height:26px}
-.l i{font-style:normal;width:30px;text-align:center;flex:none;color:var(--mute)}
-.l pre,.l span button,.l span b{margin:0;font:14px/26px "IBM Plex Mono",Consolas,ui-monospace,monospace}
-.l pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:calc(100% - 30px)}
+/* Sign, code, recorded values. The values of all lines begin at the same edge, right of the longest line. */
+.src{border:1px solid var(--line);border-radius:6px;padding:6px 0;display:grid;grid-template-columns:30px minmax(0,1fr)}
+.src:has(.vals){padding:0;grid-template-columns:30px minmax(0,max-content) minmax(min(420px,44%),1fr)}
+.src.lines{grid-template-columns:52px minmax(0,max-content) minmax(min(420px,44%),1fr)}
+.l{display:grid;grid-column:1/-1;grid-template-columns:subgrid;min-height:26px;line-height:26px}
+.l i{font-style:normal;text-align:center;color:var(--mute)}
+.l pre,.vals button,.vals b{margin:0;font:14px/26px "IBM Plex Mono",Consolas,ui-monospace,monospace}
+.l pre{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:var(--in);text-indent:calc(-1*var(--in));padding-right:24px}
 .l.at{box-shadow:inset 4px 0 var(--hot)}
-.lines{margin-bottom:16px} .lines .l i{width:52px} .lines .l>small{font-size:14px;color:var(--mute)}
-.l .to{min-height:26px;border:0;background:none;padding:0;text-align:left;font:14px/26px "IBM Plex Mono",Consolas,ui-monospace,monospace;color:var(--link);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;max-width:calc(100% - 52px)}
+.lines{margin-bottom:16px} .lines .l>small{font-size:14px;color:var(--mute)}
+.l .to{min-height:26px;border:0;background:none;padding:0;text-align:left;font:14px/26px "IBM Plex Mono",Consolas,ui-monospace,monospace;color:var(--link);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;padding-right:24px}
 .l.d{background:var(--del)}
 .l.a{background:var(--add)}
-.l>span{padding:0 12px 0 28px;overflow-wrap:anywhere;font-size:14px;color:var(--mute)}
-.l .note{padding:2px 8px;border:1px solid color-mix(in srgb,var(--link) 55%,var(--sel));border-radius:4px;background:var(--sel);color:var(--ink);box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.l .note .one,.l .note .hot,.l .note .other{font:600 14px/26px "IBM Plex Mono",Consolas,ui-monospace,monospace} .l .note s{text-decoration:none} .l .note small{font-size:13px;font-weight:400;color:var(--mute)}
-/* A line that ran several times: one row for each call, below the line. */
-.l>span:has(.calls){flex-basis:100%;padding-left:30px} .l .calls{display:inline-block;vertical-align:top;max-width:100%} .l .calls>span{display:block} .l .calls button{min-width:8ch;text-align:left}
-.l span button{min-height:26px;border:0;background:none;padding:0;color:var(--link);text-decoration:underline;text-underline-offset:3px}
-.l span b{color:var(--ink);font-weight:600} .l span b.hot{color:var(--hot)}
+.vals{grid-column:3;min-width:0;padding:0 12px;border-left:1px solid var(--line);overflow-wrap:anywhere;font-size:14px;color:var(--mute)}
+/* A line that ran several times: one row for each call, folded so that it does not tear the code apart. */
+.note{display:block} .note summary{padding:0;color:var(--link)} .note details>span{display:block;padding-left:16px}
+.vals .one,.vals .hot,.vals .other{font:600 14px/26px "IBM Plex Mono",Consolas,ui-monospace,monospace} .vals s{text-decoration:none} .vals small{font-size:13px;font-weight:400;color:var(--mute)}
+.vals button{min-height:26px;border:0;background:none;padding:0;color:var(--link);text-align:left;text-decoration:underline;text-underline-offset:3px}
+.vals b{color:var(--ink);font-weight:600} .vals b.hot{color:var(--hot)}
+/* Too narrow for two columns: the values stand below their line. */
+#pane,.inl{container-type:inline-size}
+@container(max-width:640px){.src:has(.vals){grid-template-columns:30px minmax(0,1fr)}.src.lines{grid-template-columns:52px minmax(0,1fr)}.vals{grid-column:2;border:0;padding:0 12px 0 20px}}
 footer{padding-block:14px 32px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
 footer p{max-width:110ch;margin:0 0 6px;overflow-wrap:anywhere}
 footer summary{padding:0;margin:0 0 6px} footer summary b{font-weight:600} footer ul{margin:0 0 10px;padding-left:34px;overflow-wrap:anywhere}
@@ -182,7 +207,7 @@ footer summary{padding:0;margin:0 0 6px} footer summary b{font-weight:600} foote
 /* The changed code is as wide as its table, the sessions get the rest. */
 @media(min-width:1800px){#overview{grid-template-columns:minmax(0,1fr) fit-content(50%)}}
 @media(min-width:900px){.bar{position:sticky;top:0;z-index:2}#tree,#pane{position:sticky;top:var(--bar);height:calc(100vh - var(--bar));max-height:none;min-height:0;overflow-y:auto}.pick{scroll-margin-block:48px}}
-@media(max-width:899px){.main,.bar{grid-template-columns:minmax(0,1fr)}.bar>div:first-child{border-right:0}.bar :is(button,select),.seg button{min-height:44px}#tree{border-right:0;min-height:0}#pane{display:none}body{--step:12px}}
+@media(max-width:899px){.main,.bar{grid-template-columns:minmax(0,1fr)}.bar h3,.bar>div:last-child{display:none}.bar>div:first-child{border-right:0}.bar :is(button,select),.seg button{min-height:44px}#tree{border-right:0;min-height:0}#pane{display:none}body{--step:12px}}
 </style>
 <script>
 // Runs before the first paint, so that a dark page does not flash white.
@@ -197,18 +222,19 @@ try { document.documentElement.style.colorScheme = localStorage.getItem('arachna
 </div>
 <h1 id="title"></h1>
 <div id="overview"><div id="runs"></div><dl id="trust"></dl></div>
+<section id="changes" hidden></section>
 <h2 id="pair"></h2>
 <div class="bar">
   <div>
+    <h3>Execution diff</h3>
     <div class="item" id="which"></div>
     <div class="seg" role="group" aria-label="Calls to list" id="scope"><button data-every="false">Differences</button><button data-every="true">Every call</button></div>
     <label><input type="checkbox" id="public">Public methods only</label>
     <label id="marks"><input type="checkbox">Checkpoints</label>
   </div>
-  <div id="steps"></div>
+  <div><h3>Code diff</h3></div>
 </div>
 <div class="main"><div id="tree"></div><div id="pane"></div></div>
-<section id="outside"></section>
 <footer id="foot"></footer>
 <script>{
 const D = /*DATA*/null;
@@ -296,15 +322,14 @@ const hasCheckpoints = D.checkpoints.b.length + D.checkpoints.a.length > 0;
 /** The first request in which changed code also leaves a different object behind, otherwise the first of those that say the most. */
 const start = requests.find(q => q.kind === 'starts' && R.slice(D.requests[q.n].from, D.requests[q.n].to).some(r => r.a && r.b && r.res && changed(r).some(c => c.object)))?.n ?? ['starts', 'may', 'same', 'inside', 'single', 'none'].map(kind => requests.find(q => q.kind === kind)).find(q => q)?.n ?? 0;
 /** In all requests, to go from one to the next. */
-const differences = firstOfEach(D.requests.flatMap(marksOf));
-const state = { request: start, limit: ROWS_SHOWN, checkpoints: hasCheckpoints, publicOnly: false, every: false, selected: -1, full: false, naming: '', problem: '', picked: compared.map(run => run.id), open: new Set(), outside: false };
+const state = { request: start, limit: ROWS_SHOWN, checkpoints: hasCheckpoints, publicOnly: false, every: false, selected: -1, full: new Set(), naming: '', problem: '', picked: compared.map(run => run.id), open: new Set() };
 let view;
 
 // ---- Module labels ----------------------------------------------------------
 
 /** 12 colors in 3 styles. Orange and red are left out: on this page they mean "different". */
 const LOOKS = ['tint', 'solid', 'dashed'].flatMap(style => Array.from({ length: 12 }, (_, i) => [style, 102 + 22 * ((5 * i + 5) % 12)]));
-const usedModules = [...new Set([...D.modules.map(m => m[0]), ...D.outsideFlow.map(c => c.mod), ...R.map(r => r.mod)])].filter(Boolean).sort();
+const usedModules = [...new Set([...D.changes.map(c => c.mod), ...R.map(r => r.mod)])].filter(Boolean).sort();
 // The project's own order keeps colors stable between reviews; in very large projects distinct colors matter more.
 const colored = D.allModules.length <= LOOKS.length ? [...new Set([...D.allModules, ...usedModules])] : usedModules;
 
@@ -387,14 +412,11 @@ function planRequest(v, { b, a, from, to }) {
   }
 }
 
-const isBelow = (i, ancestor) => { for (let p = R[i].p; p >= 0; p = R[p].p) if (p === ancestor) return true; return false; };
-
 // ---- The tree --------------------------------------------------------------
 
 /** The thread from the outermost call down to the selected one, as pieces per row. */
 function threads() {
   const pieces = {}, add = (i, piece) => (pieces[i] ||= []).push(piece);
-  if (state.outside) return pieces;
   for (let i = state.selected; i >= 0 && view.near[i] >= 0; i = view.near[i]) {
     const from = view.near[i], x = view.depth[from];
     for (let k = view.rows.indexOf(i) - 1; view.rows[k] > from; k--) add(view.rows[k], `<i class="thread" style="--x:${x}"></i>`);
@@ -413,16 +435,6 @@ const comparable = r => !r.inp || !!r.start;
 /** The tree is about data. What a web page looks like is shown only with the details of the call. */
 const isWebPage = text => /<\/?(html|body|head|div|p|h[1-6]|span|table|tr|td|ul|li)\b[^<]*>/i.test(text || '');
 const inTree = text => isWebPage(text) ? 'web page' : text;
-
-/** The first difference in the arguments of a call. A value that became an object is one difference, not one per field. */
-function received(r) {
-  const differing = (r.in || []).filter(c => c[1] !== c[2]);
-  if (!differing.length) return 'other arguments';
-  const [path, before, now] = differing[0], fields = differing.filter(c => c[0].startsWith(path + ' › ')).length, rest = r.inDiff - 1 - fields;
-  const text = v => v == null ? (fields ? 'an object' : 'not set') : isWebPage(v) ? 'web page' : v.length > 40 ? v.slice(0, 39) + '…' : v;
-  const what = isOrder(path) ? `${lastStep(path.slice(0, -8)) || 'list'} in another order` : `${lastStep(path)} ${text(before)} → ${text(now)}`;
-  return `argument ${what}${rest > 0 ? ` and ${rest} more` : ''}`;
-}
 
 /**
  * What ends up different after a call: the returned value or object, objects it was given and objects it changed inside.
@@ -452,23 +464,33 @@ function identity(b, a) {
   return ids.length ? ` <small>${ids.join(' → ')}</small>` : '';
 }
 
-function value(r) {
+const isReturned = path => ['returns', 'throws'].includes(path.split(' › ')[0]);
+
+/** Column "Return value": what the call returned or threw, and nothing else. */
+function returnValue(r) {
+  if (r.otherStart) return '';
   if (!r.a || !r.b) {
     const side = either(r), text = side.error ? 'throws ' + side.error : inTree(side.ret);
-    // The heading of the request says it already.
-    const when = r.p < 0 ? '' : (r.moved ? 'here ' : '') + onlyIn(r.a ? 'a' : 'b');
-    return `<small>${esc(when)}${when && text ? ':' : ''}</small> ${text ? `<span class="${side.error && r.a ? 'hot' : ''}">${esc(text)}</span>${identity(side)}` : ''}`;
+    return text ? `<span class="${side.error && r.a ? 'hot' : ''}">${esc(text)}</span>${identity(side)}` : '';
   }
-  if (r.otherStart) return '<small>different start</small>';
-  if (!r.res) {
-    const text = r.a.error ? 'throws ' + r.a.error : inTree(r.a.ret);
-    return r.tree ? `${esc(text)}${identity(r.b, r.a)} <small>same</small>` : `<small>${esc(text)}</small>${identity(r.b, r.a)}`;
-  }
-  const groups = changed(r), tone = comparable(r) ? 'hot' : 'other', listed = groups.reduce((n, g) => n + g.all.length, 0);
-  const shown = groups.slice(0, OBJECTS_SHOWN), rest = (r.outDiff || 0) + (r.objDiff || 0) - listed + groups.slice(OBJECTS_SHOWN).reduce((n, g) => n + g.all.length, 0);
-  return shown.map(g => difference(g, tone)).join('') + (rest > 0 ? `<span class="one"><small>and ${rest} more</small></span>` : '')
-    + (comparable(r) ? '' : `<small class="got">${esc(received(r))}</small>`);
+  const different = changed(r).filter(g => isReturned(g.key));
+  if (different.length) return different.map(g => difference(g, comparable(r) ? 'hot' : 'other')).join('');
+  const text = r.a.error ? 'throws ' + r.a.error : inTree(r.a.ret);
+  return text ? `<small>${esc(text)}</small>${identity(r.b, r.a)}` : '';
 }
+
+/** Column "Changed objects": arguments and other objects that the method changed. In grey if it changed them in the same way in both sessions. */
+function changedObjects(r) {
+  if (r.otherStart) return '';
+  const one = !r.a || !r.b, different = one ? [] : changed(r).filter(g => !isReturned(g.key)), known = new Set(different.map(g => g.key));
+  const names = [...new Set([...(r.out || []).filter(c => !isReturned(c[0])), ...(r.obj || [])].map(c => c[0].split(' › ')[0]))].filter(name => !known.has(name));
+  const all = [...different.map(g => difference({ ...g, object: { ...g.object, name: g.key } }, comparable(r) ? 'hot' : 'other')),
+    ...names.map(name => `<span class="one">${one ? esc(name) : `<small>${esc(name)}</small>`}</span>`)];
+  return all.slice(0, OBJECTS_SHOWN).join('') + (all.length > OBJECTS_SHOWN ? `<span class="one"><small>and ${many(all.length - OBJECTS_SHOWN, 'more object', 'more objects')}</small></span>` : '');
+}
+
+/** Differences that are counted, but not in the page because there are too many. */
+const notListed = r => r.a && r.b ? (r.outDiff || 0) + (r.objDiff || 0) - changed(r).reduce((n, g) => n + g.all.length, 0) : 0;
 
 /** A changed value as "5 → 4". A changed object also says which instance it is and what is different in it. */
 function difference({ object, main: [path, before, now], all }, tone) {
@@ -489,67 +511,62 @@ function was(r) {
   return maybe ? 'probably ' + text : text;
 }
 
-function rowHtml(i, thread) {
-  const r = R[i], on = state.selected === i && !state.outside, outer = r.p >= 0 ? R[r.p].cls : '', mark = view.marked.has(i), hidden = view.hidden[i] || 0;
-  const subs = [], above = view.near[i] < 0 ? '' : R[view.near[i]].mod, enters = r.mod && r.mod !== above;
+/**
+ * What happened to the code of the method, which the right side shows. It says nothing about the flow:
+ * a call can be gone while its method is the same, and a method can change while its calls stay the same.
+ */
+function codeChange(r) {
+  if (r.added) return 'new';
+  if (r.removed) return 'removed';
+  const matched = !r.was ? '' : (r.was.maybe ? 'probably ' : '') + (r.was.name !== r.name ? 'renamed' : r.was.cls !== r.cls || r.was.mod !== r.mod ? 'moved' : 'other parameters');
+  return [matched, r.cc ? 'changed' : r.names ? 'names changed' : ''].filter(Boolean).join(', ');
+}
+
+/** @param above the row before this one; the module is written only where it changes */
+function rowHtml(i, thread, above) {
+  const r = R[i], sign = signOf(i), on = state.selected === i, mark = view.marked.has(i), hidden = view.hidden[i] || 0;
+  const subs = [], module = above != null && R[above].mod === r.mod ? '' : r.mod ? chip(r.mod) : above != null ? '<span class="none">–</span>' : '';
+  if (r.otherStart) subs.push(['', 'Different start']);
+  if (notListed(r) > 0) subs.push(['', many(notListed(r), 'more value differs', 'more values differ')]);
   if (r.caught) subs.push(['warn', 'Catches a new error and goes on: ' + r.caught]);
   if (r.unk) subs.push(['warn', 'Cause not recorded']);
   if (r.missing) subs.push(['warn', 'Some values could not be recorded']);
   if (state.publicOnly && view.inner[i]) subs.push(['', 'Starts inside, in ' + list([...new Set(view.inner[i].map(j => R[j].name))], 4)]);
-  const sign = signOf(i), tone = sign && (sign === '+' ? 'add' : 'del');
   const dot = mark ? `<span class="dot ${r.start ? '' : 'o'}" role="img" aria-label="${r.start ? 'A difference starts here' : 'A difference may start here'}"></span>` : '';
   const fold = hidden && !state.every
     ? `<button class="fold" data-open="${i}" aria-expanded="${state.open.has(i)}">${state.open.has(i) ? 'Hide' : many(hidden, 'more call', 'more calls')}</button>`
     : state.every ? '' : '<span class="fold"></span>';
-  return `<div class="r ${tone} ${on ? 'on' : ''}" style="--d:${view.depth[i]}">${signHtml(sign)}${thread}<button class="pick m ${mark ? '' : 'quiet'}" id="r${i}" data-pick="${i}" aria-pressed="${on}">`
-    + `<span class="nm">${dot}${enters ? chip(r.mod) : ''}${r.cls !== outer ? `<i>${esc(r.cls)}.</i><wbr>` : ''}<b>${esc(r.name)}</b></span><span class="val">${value(r)}</span>`
+  return `<div class="r ${sign && (sign === '+' ? 'add' : 'del')} ${on ? 'on' : ''}" style="--d:${view.depth[i]}">${thread}<button class="pick m ${mark ? '' : 'quiet'}" id="r${i}" data-pick="${i}" aria-pressed="${on}">`
+    + `<span class="md">${module}</span><span class="sg">${signHtml(sign)}</span><span class="nm">${dot}<i>${esc(r.cls)}.</i><wbr><b>${esc(r.name)}</b></span><span class="code">${codeChange(r)}</span><span class="val">${returnValue(r)}</span><span class="val">${changedObjects(r)}</span>`
     + subs.map(([c, t]) => `<span class="sub ${c}">${esc(t)}</span>`).join('') + `</button>${fold}</div>`;
 }
 
 // ---- The details of one call -----------------------------------------------
 
-const link = i => `<button class="more" data-go="${i}">${esc(R[i].name)}</button>`;
-
+/** Only what neither the list nor the code nor the tables show. */
 function why(i) {
-  const r = R[i], inner = view.marks.filter(j => isBelow(j, i));
+  const r = R[i], q = D.requests[requestOf[i]];
   if (r.otherStart) return 'These two requests begin with different methods. Only the calls they have in common are compared.';
-  if (r.p < 0 && r.a && r.b) {
-    const q = D.requests[requestOf[i]];
-    if (!state.explaining && (q.a.seq !== r.a.seq || q.b.seq !== r.b.seq)) {
-      state.explaining = true;
-      const rest = why(i);
-      state.explaining = false;
-      return 'The two requests begin with different methods. They are compared from this call on, which both contain. ' + rest;
-    }
-  }
+  if (r.p < 0 && r.a && r.b && (q.a.seq !== r.a.seq || q.b.seq !== r.b.seq)) return 'The two requests begin with different methods. They are compared from this call on, which both contain.';
   if (r.p < 0 && (!r.a || !r.b)) return `This request was made ${esc(onlyIn(r.a ? 'a' : 'b'))}, so there is nothing to compare it with.`;
-  if (r.moved) return `This call ran at this point ${esc(onlyIn(r.a ? 'a' : 'b'))}. In the other session, it ran at another point.`;
-  if (!r.b) return `This ${r.added ? 'method exists' : 'call exists'} ${esc(onlyIn('a'))}.${r.added ? '' : ' The method itself exists in both.'}`;
-  if (!r.a) return `This ${r.removed ? 'method exists' : 'call exists'} ${esc(onlyIn('b'))}.${r.removed ? '' : ' The method itself exists in both.'}`;
-  const same = r.names ? 'Only names changed in the code' : 'Same code', different = r.outDiff ? 'the result is different' : 'an object that it changed is different';
-  if (r.unk) return `${same} and same arguments, but ${different}. The cause was not recorded. ` + (r.state ? 'Fields or constructors of this class changed, which may be the cause.' : 'It can be the database, a static field, the time, or a field of the object itself.');
-  if (r.start && r.missing) return 'The code changed and the result is different. Some values could not be recorded, so it is not certain that the arguments were the same.';
-  if (r.start) return r.inp ? 'The code changed. The arguments are different too, so not every difference below is its own.' : `The code changed. The arguments are the same, but ${different}.`;
-  if (r.may && !r.inp) return 'The code changed, and a method it calls gives a different result too. Whether this method adds to the difference cannot be told from this call. Below, differences start in ' + inner.filter(j => R[j].start).slice(0, 6).map(link).join(', ') + '.';
-  if (r.may) return 'The code changed, but the arguments are different too. The two results cannot be compared, so this call does not show whether the change matters.';
-  if (inner.length) return r.res ? `${same}${r.inp ? ', different arguments' : ''}, different result.` : 'The result is the same. Inside, differences start in ' + inner.slice(0, 6).map(link).join(', ') + (inner.length > 6 ? ` and ${inner.length - 6} more` : '') + '.';
-  if (r.cc) return 'The code changed. The result in this call is the same.';
-  if (r.res) return same + ', but different arguments. The two results cannot be compared; a different one is to be expected.';
-  if (r.was && !kids[i].some(j => R[j].tree)) return 'Only the name or place changed. The code and the result are the same.';
-  return r.tree ? 'Same result. Something inside ran differently.' : 'Nothing changed here.';
+  return r.moved ? `This call ran at this point ${esc(onlyIn(r.a ? 'a' : 'b'))}. In the other session, it ran at another point.` : '';
 }
 
+/** The arguments are always folded. What the call returned and changed is open, as far as it differs. */
 function table(title, name, r) {
   const values = r[name] || [], more = r[name + 'More'] || 0;
   if (!values.length) return '';
-  const differing = values.filter(c => c[1] !== c[2]), use = state.full ? values : differing;
-  const head = `<h3>${title}</h3>`, equal = values.length - differing.length + more;
-  if (!use.length) return `${head}<p style="margin:0">The same in both sessions. <button class="more" data-full>Show ${values.length > 1 ? 'all ' + values.length + ' values' : 'it'}</button></p>`;
-  const one = !r.a || !r.b, names = namesOfTwo(), cell = v => v == null ? '<span class="none">–</span>' : esc(v);
-  return `${head}<div class="scroll"><table><thead><tr><th>Value</th>${one ? `<th>${esc(names[r.a ? 'a' : 'b'])}</th>` : `<th>${esc(names.b)}</th><th>${esc(names.a)}</th>`}</tr></thead><tbody>`
+  const one = !r.a || !r.b, differing = values.filter(c => c[1] !== c[2]), full = state.full.has(name), folded = name === 'in', use = full ? values : folded ? [] : differing;
+  const equal = one ? 0 : values.length - differing.length + more;
+  const some = differing.length && !folded, hide = some ? 'Hide equal values' : 'Hide';
+  const show = some ? `Show also ${many(equal, 'equal value')}` : `Show ${values.length > 1 ? 'all ' + values.length + ' values' : one ? '1 value' : 'it'}`;
+  const known = one ? '' : !differing.length ? 'The same in both sessions.' : folded ? many(r[name + 'Diff'], 'value differs', 'values differ') + '.' : '';
+  const head = `<div class="title"><h3>${title}</h3>${known ? `<span>${known}</span>` : ''}${equal || folded ? `<button class="more" data-full="${name}">${full ? hide : show}</button>` : ''}</div>`;
+  if (!use.length) return `<section>${head}</section>`;
+  const names = namesOfTwo(), cell = v => v == null ? '<span class="none">–</span>' : esc(v);
+  return `<section>${head}<div class="scroll"><table><thead><tr><th>Value</th>${one ? `<th>${esc(names[r.a ? 'a' : 'b'])}</th>` : `<th>${esc(names.b)}</th><th>${esc(names.a)}</th>`}</tr></thead><tbody>`
     + use.map(c => `<tr><td class="m">${esc(c[0])}</td>` + (one ? `<td class="m">${cell(r.a ? c[2] : c[1])}</td>` : `<td class="m">${cell(c[1])}</td><td class="m ${c[1] !== c[2] && (name === 'in' || comparable(r)) ? 'hot' : ''}">${cell(c[2])}</td>`) + '</tr>').join('')
-    + `</tbody></table></div>${state.full && more ? `<p class="none">${many(more, 'more value')} not shown</p>` : ''}`
-    + (equal && differing.length ? `<button class="more" data-full>${state.full ? 'Show only what differs' : `Show also ${many(equal, 'equal value')}`}</button>` : '');
+    + `</tbody></table></div>${(full || one) && more ? `<p class="none">${many(more, 'more value')} not shown</p>` : ''}</section>`;
 }
 
 /** A removed line of code still uses the old name of a method. */
@@ -656,11 +673,11 @@ function notesHtml(i, line, onlyDifferent) {
     // A different value is listed even when it belongs to a late call of a loop.
     const wanted = ran.map((call, n) => ({ ...call, n })).filter(call => call.differs || !onlyDifferent && call.n < 3), listed = wanted.slice(0, 6), rest = (onlyDifferent ? wanted.length : ran.length) - listed.length;
     if (!listed.length) continue;
-    notes.push(ran.length === 1 ? `call ${open(ran[0].j, callText(name, code))}${ran[0].result}`
-      : `<span>${esc(callText(name, code))} <small>${many(ran.length, 'call')}</small></span>${listed.map(({ j, result, n }) => `<span>${open(j, 'call ' + (n + 1))}${result}</span>`).join('')}${rest ? `<span><small>and ${rest} more</small></span>` : ''}`);
+    notes.push(ran.length === 1 ? `${open(ran[0].j, callText(name, code))}${ran[0].result}`
+      : `<details ${ran.some(call => call.differs) ? 'open' : ''}><summary>${esc(callText(name, code))} <small>${many(ran.length, 'call')}</small></summary>${listed.map(({ j, result, n }) => `<span>${open(j, 'call ' + (n + 1))}${result}</span>`).join('')}${rest ? `<span><small>and ${rest} more</small></span>` : ''}</details>`);
   }
   if (!onlyDifferent && (sign !== '+' && R[i].b || sign !== '-' && R[i].a)) for (const name of own) if (!calls.has(name) && didNotRun(i, name, sign)) notes.push(`${esc(callText(name, code))} did not run`);
-  return notes.length ? `<span>${notes.map(note => `<span class="note${note.startsWith('<span>') ? ' calls' : ''}">${note}</span>`).join(' ')}</span>` : '';
+  return notes.map(note => `<div class="note">${note}</div>`).join('');
 }
 
 /** The lines of this method where a call has a different value. They can be far down in a long method. */
@@ -669,8 +686,8 @@ function differentLines(i, lines) {
   const lost = kids[i].filter(j => isDifferent(i, j) && !callLines(i).get(j).b && !callLines(i).get(j).a);
   if (!different.length && !lost.length) return '';
   return `<h3>Different values in this method</h3><div class="src lines">${different.map(([line, k]) =>
-    `<div class="l"><i>${line[2] || line[1]}</i><button class="to" data-line="${k}">${esc(line[3].trim())}</button>${notesHtml(i, line, true)}</div>`).join('')}${lost.slice(0, 6).map(j =>
-    `<div class="l"><i>–</i><small>line not known</small><span><span class="note">call <button data-go="${j}">${esc(R[j].name)}(…)</button>${resultHtml(R[j], R[j].b, R[j].a)}${R[j].a && R[j].b ? '' : ' ' + esc(onlyIn(R[j].a ? 'a' : 'b'))}</span></span></div>`).join('')}${lost.length > 6 ? `<div class="l"><i></i><small>and ${lost.length - 6} more</small></div>` : ''}</div>`;
+    `<div class="l"><i>${line[2] || line[1]}</i><button class="to" data-line="${k}">${esc(line[3].trim())}</button><div class="vals">${notesHtml(i, line, true)}</div></div>`).join('')}${lost.slice(0, 6).map(j =>
+    `<div class="l"><i>–</i><small>line not known</small><div class="vals"><span class="note"><button data-go="${j}">${esc(R[j].name)}(…)</button>${resultHtml(R[j], R[j].b, R[j].a)}${R[j].a && R[j].b ? '' : ' ' + esc(onlyIn(R[j].a ? 'a' : 'b'))}</span></div></div>`).join('')}${lost.length > 6 ? `<div class="l"><i></i><small>and ${lost.length - 6} more</small></div>` : ''}</div>`;
 }
 
 /** The line with the name of the method. Its result stands there, because the recording does not tell which return ran. */
@@ -683,10 +700,10 @@ function headLine(r, lines) {
 function ownResult(r) {
   const one = !r.a || !r.b, side = either(r), different = one ? null : changed(r).find(g => g.key === 'returns');
   if (r.otherStart || !one && r.a.error !== r.b.error) return '';
-  if (side.error) return `<span><span class="note own">throws <b>${esc(side.error)}</b></span></span>`;
+  if (side.error) return `<span class="note">throws <b>${esc(side.error)}</b></span>`;
   if (!side.ret) return '';
   const same = `<b>${esc(inTree(side.ret))}</b>${one ? identity(side) : identity(r.b, r.a)}`;
-  return `<span><span class="note own">returns ${different ? difference(different, comparable(r) ? 'hot' : 'other') : same}</span></span>`;
+  return `<span class="note">returns ${different ? difference(different, comparable(r) ? 'hot' : 'other') : same}</span>`;
 }
 
 /** A method hands out a result in up to three ways; the title names those that are in the table. */
@@ -699,32 +716,51 @@ function resultTitle(r) {
 function detail(i) {
   const r = R[i], code = D.code[r.key], head = headLine(r, code.lines);
   const source = code.lines.length
-    ? `<div class="src">${code.lines.map((l, k) => `<div id="line${k}" class="l ${[...lineCalls(i, l).values()].flat().some(call => call.differs) ? 'at' : ''} ${l[0] === '-' ? 'd' : l[0] === '+' ? 'a' : ''}"><i>${esc(l[0])}</i><pre>${esc(l[3])}</pre>${k === head ? ownResult(r) : ''}${notesHtml(i, l)}</div>`).join('')}</div>`
+    ? `<div class="src">${code.lines.map((l, k) => `<div id="line${k}" class="l ${[...lineCalls(i, l).values()].flat().some(call => call.differs) ? 'at' : ''} ${l[0] === '-' ? 'd' : l[0] === '+' ? 'a' : ''}"><i>${esc(l[0])}</i>${codeHtml(l[3])}<div class="vals">${k === head ? ownResult(r) : ''}${notesHtml(i, l)}</div></div>`).join('')}</div>`
     : '<p class="none">The source of this method is not in the project.</p>';
-  return `<h2 class="m">${signHtml(signOf(i))} ${esc(r.cls)}.${esc(r.name)}</h2><p class="why">${r.mod || r.was ? `${r.mod ? chip(r.mod) : ''}${r.was ? `<span class="none">${esc(was(r)[0].toUpperCase() + was(r).slice(1))}.</span>` : ''}<br>` : ''}${why(i)}</p>${differentLines(i, code.lines)}${source}`
+  const about = [(r.mod ? chip(r.mod) : '') + (r.was ? `<span class="none">${esc(was(r)[0].toUpperCase() + was(r).slice(1))}.</span>` : ''), why(i)].filter(Boolean).join('<br>');
+  return `<h2 class="m">${signHtml(signOf(i))} ${esc(r.cls)}.${esc(r.name)}</h2>${about ? `<p class="why">${about}</p>` : ''}${differentLines(i, code.lines)}${source}`
     + table('Arguments', 'in', r) + table(resultTitle(r), 'out', r) + table('Changed objects', 'obj', r);
 }
 
-// ---- Changed code that is not part of the flow ------------------------------
+// ---- All code changes -------------------------------------------------------
 
-function outsideHtml() {
-  const group = changes => [...new Set(changes.map(c => c.mod))].map(mod => (mod ? `<p class="of">${chip(mod)}</p>` : '')
-    + changes.filter(c => c.mod === mod).map(c => c.lines && c.lines.length
-      ? `<details><summary class="m">${esc(c.name)}</summary><div class="src">${c.lines.map(l => `<div class="l ${l[0] === '-' ? 'd' : l[0] === '+' ? 'a' : ''}"><i>${esc(l[0])}</i><pre>${esc(l[3])}</pre></div>`).join('')}</div></details>`
-      : `<p class="m">${esc(c.name)}</p>`).join('')).join('');
-  const notCalled = D.outsideFlow.filter(c => !c.unknown), unknown = D.outsideFlow.filter(c => c.unknown);
-  return '<h2>Changes outside this flow</h2>'
-    + (notCalled.length ? `<p class="why">This code changed too, but no call of it was recorded in any of the requests.</p>${group(notCalled)}` : '')
-    + (unknown.length ? `<h3>Not known whether it ran</h3><p class="why">Constructors and fields are not recorded.</p>${group(unknown)}` : '')
-    + (D.notBuilt.length ? `<p class="why">The application neither built nor used ${D.notBuilt.length === 1 ? 'this changed module' : 'these changed modules'}: ${esc(list(D.notBuilt))}.</p>` : '');
+/** A long line goes on below its own beginning, and breaks before the next call of a chain. */
+function codeHtml(text) {
+  const indent = Math.min(/^\s*/.exec(text)[0].length, 16) + 4;
+  return `<pre style="--in:${indent}ch">${esc(text).replace(/\.(?=[a-zA-Z])/g, '<wbr>.')}</pre>`;
 }
 
-/** The right side: either the selected call or the changes outside of the flow, never both together. */
-function paneHtml() {
-  const call = state.selected >= 0 ? detail(state.selected) : '';
-  if (!D.outsideFlow.length) return call;
-  const tab = (outside, text) => `<button data-outside="${outside}" aria-pressed="${state.outside === outside}">${text}</button>`;
-  return `<div class="seg tabs" role="group" aria-label="What to show">${tab(false, 'Selected call')}${tab(true, `Changes outside this flow (${D.outsideFlow.length})`)}</div>${state.outside ? outsideHtml() : call}`;
+/** Recorded calls in both sessions; a new or removed method has them in one session only. */
+function recordedCalls(c) {
+  if (!c.ran) return '<span class="none">not recorded</span>';
+  if (!c.ran[0] && !c.ran[1]) return 'none';
+  return c.added ? c.ran[1] : c.removed ? c.ran[0] : c.ran.join(' → ');
+}
+
+function changeHtml(c) {
+  const name = { '<init>': 'constructor', '<fields>': 'fields' }[c.name] || c.name, before = was(c);
+  const cells = `<span class="m">${esc(name)}${before ? `<small>${esc(before)}</small>` : ''}</span><span>${codeChange(c)}</span><span>${recordedCalls(c)}</span>`;
+  const lines = c.key ? D.code[c.key].lines : c.lines;
+  return !lines ? `<div class="change"><span></span>${cells}</div>`
+    : `<details><summary class="change">${cells}</summary><div class="src">${lines.map(l => `<div class="l ${l[0] === '-' ? 'd' : l[0] === '+' ? 'a' : ''}"><i>${esc(l[0])}</i>${codeHtml(l[3])}</div>`).join('')}</div></details>`;
+}
+
+/** All changes of one class. Of the calls it tells for how many methods there are any, so that one without calls is not lost in a sum. */
+function classHtml(name, changes) {
+  const count = (test, word) => { const n = changes.filter(test).length; return n ? `${n} ${word}` : ''; };
+  const code = [count(c => c.added, 'new'), count(c => !c.added && !c.removed, 'changed'), count(c => c.removed, 'removed')].filter(Boolean).join(', ');
+  const methods = changes.filter(c => c.ran), ran = methods.filter(c => c.ran[0] || c.ran[1]).length;
+  return `<details><summary class="change"><b class="m">${esc(name)}</b><span>${code}</span><span${methods.length ? '' : ' class="none"'}>${methods.length ? `${ran} of ${many(methods.length, 'method')}` : 'not recorded'}</span></summary><div class="members">${changes.map(changeHtml).join('')}</div></details>`;
+}
+
+/** Everything that differs in the code, whether it ran or not. */
+function changesHtml() {
+  const { b, a } = namesOfTwo(), modules = [...new Set(D.changes.map(c => c.mod))].sort();
+  return `<h2>All code changes<button class="more" data-changes>Hide</button></h2><p class="why">Methods, constructors and fields that differ between "${esc(b)}" and "${esc(a)}". Not listed: tests, files other than Java, imports and the headers of classes. The agent does not record constructors, fields, getters and setters.</p>`
+    + `<div class="change names"><span></span><span>Class</span><span>Code</span><span>Recorded calls</span></div>`
+    + modules.map(mod => { const own = D.changes.filter(c => c.mod === mod); return (mod ? `<p class="of">${chip(mod)}<span class="none">${many(own.length, 'change')}</span></p>` : '') + [...new Set(own.map(c => c.cls))].sort().map(cls => classHtml(cls, own.filter(c => c.cls === cls))).join(''); }).join('')
+    + (D.notBuilt.length ? `<p class="why">The application neither built nor used ${D.notBuilt.length === 1 ? 'this changed module' : 'these changed modules'}: ${esc(list(D.notBuilt))}.</p>` : '');
 }
 
 // ---- Can the comparison be trusted ------------------------------------------
@@ -733,22 +769,24 @@ function trust() {
   if (!D.compared) return;
   const onlyOld = roots.filter(r => !r.a).length, onlyNew = roots.filter(r => !r.b).length;
   const of = (...kinds) => requests.filter(q => kinds.includes(q.kind));
-  const ran = D.modules.reduce((n, m) => n + m[1], 0), outside = D.outsideFlow.length;
+  const count = new Map(), total = D.changes.length, ran = D.changes.filter(c => c.ran && (c.ran[0] || c.ran[1])).length;
+  for (const c of D.changes) count.set(c.mod, (count.get(c.mod) || 0) + 1);
 
   const { b: before, a: now } = namesOfTwo();
   $('title').textContent = D.heading || '';
   $('title').hidden = !D.heading;
 
-  const code = [!ran && !outside ? 'The compared sessions have the same code.' : ran ? `${many(ran, 'change')} ran in the recorded requests${D.modules.some(m => m[0]) ? ', in ' + many(D.modules.length, 'module') : ''}.` : 'No changed code ran in the recorded requests.'];
-  const others = outside ? `<p><button class="more" data-outside="true">${many(outside, ran ? 'other change' : 'change')} outside this flow</button></p>` : '';
-  const count = new Map(D.modules), names = namesOfTwo();
+  const code = [!total ? 'The compared sessions have the same code.' : `${many(total, 'change')}${count.size > 1 ? ` in ${count.size} modules` : ''}. ${ran ? 'Calls were' : 'No call was'} recorded for ${total === 1 ? 'it' : ran && ran < total ? ran + ' of them' : ran ? 'all of them' : 'them'}.`];
+  $('changes').innerHTML = changesHtml();
+  const all = total ? `<p><button class="more" data-changes aria-expanded="${!$('changes').hidden}">${$('changes').hidden ? 'Show' : 'Hide'} all code changes</button></p>` : '';
+  const names = namesOfTwo();
   const version = (own, run) => !own ? `<td class="none">${withoutRepository(run)}</td>` : (({ name, commit }) => `<td><span>${esc(name)}</span> ${commit ? `<code>${esc(commit.slice(0, 7))}</code>` : '<span class="none">not committed</span>'}</td>`)(own);
   // The version belongs to the repository, so it stands there once and not at each module.
   const changesOf = module => count.get(module) || 0, sum = modules => modules.reduce((n, module) => n + changesOf(module), 0);
   const repositories = D.repositories.length ? `<div class="repos"><table><thead><tr><th>Repository and its modules</th><th>Changes</th><th>${esc(names.b)}</th><th>${esc(names.a)}</th></tr></thead>`
     + D.repositories.map(({ folder, modules, b, a }) => `<tbody><tr><th scope="rowgroup">${esc(nameOfRepository(folder))}</th><td>${sum(modules)}</td>${version(b, D.compared.b)}${version(a, D.compared.a)}</tr>`
       + modules.sort((x, y) => changesOf(y) - changesOf(x)).map(name => `<tr class="${changesOf(name) ? '' : 'none'}"><td>${chip(name)}</td><td>${changesOf(name)}</td><td></td><td></td></tr>`).join('') + '</tbody>').join('') + '</table></div>' : '';
-  const chips = repositories || D.modules.some(m => m[0]) && `<p class="chips">${D.modules.map(([name, n]) => `<span>${name ? chip(name) : 'top folder '}${n}</span>`).join('')}</p>` || '';
+  const chips = repositories || [...count.keys()].some(Boolean) && `<p class="chips">${[...count].map(([name, n]) => `<span>${name ? chip(name) : 'top folder '}${n}</span>`).join('')}</p>` || '';
 
   const warnings = [];
   if (D.exitBefore !== D.exitNow) warnings.push(D.exitNow ? `The scenario ended with an error in "${now}" (exit code ${D.exitNow})${D.exitBefore ? `, and with another one in "${before}" (${D.exitBefore})` : `, but not in "${before}"`}.` : `The scenario ended with an error in "${before}" (exit code ${D.exitBefore}), but not in "${now}".`);
@@ -761,7 +799,7 @@ function trust() {
 
   $('trust').innerHTML = [['Changed code', code], ['Warning', warnings, true]]
     .filter(([, lines]) => lines.length)
-    .map(([name, lines, warn]) => `<div><dt class="${warn ? 'warn' : ''}">${name}</dt><dd>${lines.map(line => `<p>${esc(line)}</p>`).join('')}${name === 'Changed code' ? chips + others : ''}</dd></div>`).join('');
+    .map(([name, lines, warn]) => `<div><dt class="${warn ? 'warn' : ''}">${name}</dt><dd>${lines.map(line => `<p>${esc(line)}</p>`).join('')}${name === 'Changed code' ? chips + all : ''}</dd></div>`).join('');
 }
 
 // ---- Drawing and clicking ----------------------------------------------------
@@ -829,17 +867,6 @@ async function compare() {
   if (problem) { message.textContent = problem; button.disabled = false; } else location.href = text;
 }
 
-function drawSteps() {
-  const all = differences, current = view.marked.has(state.selected) ? all.findIndex(i => methodIn(i) === methodIn(state.selected)) : -1;
-  // From a request without a selected call, the way leads to the requests before and after it.
-  const here = state.selected >= 0 ? state.selected : D.requests[state.request]?.from;
-  const previous = current >= 0 ? all[current - 1] : all.filter(i => i < here).pop();
-  const next = current >= 0 ? all[current + 1] : all.find(i => i > here);
-  const button = (name, arrow, i) => `<button data-step="${name}" ${i == null ? 'disabled' : `data-go="${i}"`}><span aria-hidden="true">${arrow}&nbsp;</span>${name}</button>`;
-  // The buttons come first: they stay in their place when the text gets longer.
-  $('steps').innerHTML = all.length ? `${button('Previous', '↑', previous)}${button('Next', '↓', next)}<span>${current >= 0 ? `Call ${current + 1} of ${all.length} to look at` : many(all.length, 'call', 'calls') + ' to look at'}</span>` : '';
-}
-
 const sideOf = m => m.b && m.a ? '' : m.b ? `, ${onlyIn('b')}` : `, ${onlyIn('a')}`;
 
 /** @param before the call that follows; the lines of the tree go through the divider */
@@ -871,9 +898,9 @@ function drawRequest() {
 /** The calls of the selected request. */
 function treeHtml(rows) {
   const pieces = threads(), places = state.checkpoints ? checkpointsShown() : { call: {}, request: {}, end: [] };
-  return checkpointsHtml(places.request[state.request]) + rows.map(i => {
+  return checkpointsHtml(places.request[state.request]) + rows.map((i, n) => {
     const thread = (pieces[i] || []).join('');
-    return checkpointsHtml(places.call[i], i, thread) + rowHtml(i, thread) + (!wide.matches && state.selected === i ? `<div class="inl">${detail(i)}</div>` : '');
+    return checkpointsHtml(places.call[i], i, thread) + rowHtml(i, thread, rows[n - 1]) + (!wide.matches && state.selected === i ? `<div class="inl">${detail(i)}</div>` : '');
   }).join('') + (state.request === D.requests.length - 1 ? checkpointsHtml(places.end) : '');
 }
 
@@ -886,10 +913,13 @@ function showRequest(n) {
   $('tree').scrollTop = $('pane').scrollTop = 0;
 }
 
-/** Explains only the marks that are listed. */
+/** Names the columns and explains the marks, but only those that are listed. */
 function legendHtml(rows) {
-  const marks = rows.filter(i => view.marked.has(i)), some = [marks.some(i => R[i].start) && '<span><span class="dot"></span>a difference starts here</span>', marks.some(i => !R[i].start) && '<span><span class="dot o"></span>a difference may start here</span>'].filter(Boolean);
-  return some.length ? `<p class="legend">${some.join('')}</p>` : '';
+  const marks = rows.filter(i => view.marked.has(i)), signs = new Set(rows.map(signOf));
+  const call = (sign, tone, side) => signs.has(sign) && `<span class="${tone}">${signHtml(sign)} call ${esc(onlyIn(side))}</span>`;
+  const some = [call('-', 'del', 'b'), call('+', 'add', 'a'), marks.some(i => R[i].start) && '<span><span class="dot"></span>a difference starts here</span>', marks.some(i => !R[i].start) && '<span><span class="dot o"></span>a difference may start here</span>'].filter(Boolean);
+  return `<div class="top">${some.length ? `<p class="legend">${some.join('')}</p>` : ''}`
+    + (rows.length ? `<div class="heads"><div><span class="md">${R.some(r => r.mod) ? 'Module' : ''}</span><span class="nm">Method</span><span class="code">Code</span><span>Return value</span><span>Changed objects</span></div>${state.every ? '' : '<span class="fold"></span>'}</div>` : '') + '</div>';
 }
 
 function draw() {
@@ -904,34 +934,30 @@ function draw() {
   $('marks').firstChild.checked = state.checkpoints;
   $('pair').innerHTML = `Comparison<span>${esc(namesOfTwo().b)} → ${esc(namesOfTwo().a)}</span>`;
   drawRequest();
-  drawSteps();
   const rows = view.rows.slice(0, state.limit);
   $('tree').innerHTML = (rows.length ? '' : '<p class="empty">Every call did the same in both sessions.</p>')
     + legendHtml(rows) + treeHtml(rows)
     + (view.rows.length > rows.length ? `<p class="empty">${many(view.rows.length - rows.length, 'more call')} <button class="more" data-limit>Show more</button></p>` : '')
     + (view.lost ? `<p class="empty">${many(view.lost, 'private call')} outside of any public method also ${view.lost === 1 ? 'differs' : 'differ'}.</p>` : '');
-  $('pane').innerHTML = wide.matches ? paneHtml() : '';
-  $('outside').innerHTML = wide.matches || !D.outsideFlow.length ? '' : outsideHtml();
+  $('pane').innerHTML = wide.matches && state.selected >= 0 ? detail(state.selected) : '';
 }
 
 function pick(i) {
   while (view.rows.indexOf(i) >= state.limit) state.limit += ROWS_SHOWN;
-  state.outside = false;
   state.selected = i;
-  state.full = false;
+  state.full.clear();
   draw();
   $('pane').scrollTop = 0;
   const row = $('r' + i);
   if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: 'nearest' }); }
 }
 
-function showOutside(outside) {
-  state.outside = outside && wide.matches;
-  draw();
-  $('pane').scrollTop = 0;
-  const area = wide.matches ? $('pane') : $('outside');
-  if (outside && area.getBoundingClientRect().top > innerHeight - 200) area.scrollIntoView();
-  document.querySelector(`#pane [data-outside="${outside}"]`)?.focus({ preventScroll: true });
+/** The list belongs to the whole comparison, so it stands above the calls and not next to a selected one. */
+function toggleChanges() {
+  $('changes').hidden = !$('changes').hidden;
+  trust();
+  document.querySelector('#trust [data-changes]').focus();
+  if (!$('changes').hidden) $('changes').scrollIntoView();
 }
 
 function go(i) {
@@ -950,12 +976,7 @@ document.addEventListener('click', e => {
   else if (d.save) saveName(d.save);
   else if ('name' in d) { state.naming = d.name; state.problem = ''; drawRuns(); draw(); document.querySelector('.item [type=text]')?.focus(); }
   else if ('limit' in d) { state.limit += ROWS_SHOWN; draw(); }
-  else if (d.step) {
-    // With the bar at the top of the window, the button stays under the mouse from step to step.
-    if (wide.matches) scrollTo(0, Math.max(scrollY, $('pair').getBoundingClientRect().bottom + scrollY));
-    go(+d.go);
-    document.querySelector(`[data-step="${d.step}"]:enabled`)?.focus({ preventScroll: true });
-  } else if (d.outside) showOutside(d.outside === 'true');
+  else if ('changes' in d) toggleChanges();
   else if (d.line) document.getElementById('line' + d.line).scrollIntoView({ block: 'center' });
   else if (d.go) go(+d.go);
   else if (d.pick) pick(+d.pick);
@@ -965,7 +986,13 @@ document.addEventListener('click', e => {
     draw();
     document.querySelector(`[data-open="${i}"]`)?.focus();
   } else if (d.every) { state.every = d.every === 'true'; draw(); }
-  else if ('full' in d) { state.full = !state.full; draw(); }
+  else if (d.full) {
+    state.full.has(d.full) ? state.full.delete(d.full) : state.full.add(d.full);
+    draw();
+    const same = document.querySelector(`[data-full="${d.full}"]`);
+    same.focus({ preventScroll: true });
+    if (same.closest('section').getBoundingClientRect().top < $('pane').getBoundingClientRect().top) same.closest('section').scrollIntoView();
+  }
 });
 /** @param key "q" for the request, "run <id>" for a run */
 function saveName(key) {
@@ -1025,6 +1052,16 @@ $('foot').hidden = !$('foot').innerHTML;
 trust();
 drawRuns();
 draw();
+// All module names are measured once, so that the columns stay in place from request to request.
+const modules = [...new Set(R.map(r => r.mod))].filter(Boolean);
+if (modules.length) {
+  const ruler = document.createElement('div');
+  ruler.style.cssText = 'position:absolute;visibility:hidden';
+  ruler.innerHTML = modules.map(chip).join('');
+  document.body.append(ruler);
+  $('tree').style.setProperty('--mod', Math.ceil(Math.max(...[...ruler.children].map(name => name.offsetWidth))) + 14 + 'px');
+  ruler.remove();
+}
 }</script>
 </body>
 </html>

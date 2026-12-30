@@ -40,6 +40,24 @@ class SourceTreeTest {
     }
 
     @Test
+    void showsALineWithSeveralFieldsOnce() throws Exception {
+        write("f", "src/main/java/a/R.java", "package a;\nrecord R(int x, String y, long z) { }");
+        write("f", "src/main/java/a/C.java", """
+                package a;
+                class C {
+                    int a, b; int c = List.of(
+                            1).size(); int d;
+                    int e;
+                }
+                """);
+        SourceTree tree = new SourceTree(folder.resolve("f"));
+
+        assertEquals(List.of("record R(int x, String y, long z) { }"), tree.findExactly("a.R.<fields>").lines());
+        assertEquals(List.of("    int a, b; int c = List.of(", "            1).size(); int d;", "    int e;"),
+                tree.findExactly("a.C.<fields>").lines());
+    }
+
+    @Test
     void listsChangedMethodsConstructorsAndFieldsButNoTestsOrFormatting() throws Exception {
         write("old", "src/main/java/a/C.java", "package a; class C { int f = 1; C() { f = 2; } int x() { return 1; } int y() { return 1; } }");
         write("new", "src/main/java/a/C.java", "package a; class C { int f = 3; C() { f = 4; } int x() { return 2; } int y() {\n return 1; } }");

@@ -111,8 +111,8 @@ public final class MethodMatches {
     private String withoutNames(MethodSource source, boolean old) {
         String text = VISIBILITY.matcher(withoutParameterNames(source)).replaceAll("");
         for (Map.Entry<String, String> match : newKeys.entrySet()) {
-            String oldName = nameOf(match.getKey());
-            String newName = nameOf(match.getValue());
+            String oldName = SourceTree.nameOf(match.getKey());
+            String newName = SourceTree.nameOf(match.getValue());
             String name = old ? oldName : newName;
             if (!text.contains(name + "(")) continue;
             boolean moved = !SourceTree.classOf(match.getKey()).equals(SourceTree.classOf(match.getValue()));
@@ -131,10 +131,6 @@ public final class MethodMatches {
         return text;
     }
 
-    static String nameOf(String key) {
-        return key.substring(SourceTree.classOf(key).length() + 1, key.indexOf('('));
-    }
-
     private record Match(Candidate before, Candidate now, double score) {}
 
     private static final class Candidate {
@@ -149,7 +145,7 @@ public final class MethodMatches {
         Candidate(MethodSource source) {
             this.source = source;
             this.type = SourceTree.classOf(source.key());
-            this.name = nameOf(source.key());
+            this.name = SourceTree.nameOf(source.key());
             this.parameters = source.key().substring(source.key().indexOf('('));
             String text = withoutParameterNames(source);
             int start = text.indexOf('{');
