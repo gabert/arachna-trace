@@ -1,5 +1,6 @@
 package com.github.gabert.arachna.trace.recorder;
 
+import com.github.gabert.arachna.trace.recorder.record.CodeSourceRecord;
 import com.github.gabert.arachna.trace.recorder.record.MethodEndRecord;
 import com.github.gabert.arachna.trace.recorder.record.MethodStartRecord;
 import com.github.gabert.arachna.trace.recorder.record.RecordReader;
@@ -52,14 +53,14 @@ class WireFormatGoldenTest {
     }
 
     @Test
-    void version_currentDefaultIs1_4() {
+    void version_currentDefaultIs1_5() {
         // Pins the agent's currently-emitted version with HARDCODED bytes.
         // Earlier this test built `expected` from RecordType.VERSION_MAJOR/MINOR
         // and so silently followed any change. A wire-format bump must
         // update both production AND this test — that's the whole point
         // of a golden.
         byte[] bytes = RecordWriter.version();
-        assertArrayEquals(HEX.parseHex("09000000040001 0004".replace(" ", "")), bytes);
+        assertArrayEquals(HEX.parseHex("09000000040001 0005".replace(" ", "")), bytes);
     }
 
     // ============================================================
@@ -276,6 +277,27 @@ class WireFormatGoldenTest {
                 + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
                 + "0102030405060708";
         assertArrayEquals(HEX.parseHex(expected), bytes);
+    }
+
+    // ============================================================
+    //  CODE_SOURCE (0x0B)
+    //   payload = [callId:16][location: UTF-8 up to the end]
+    // ============================================================
+
+    @Test
+    void codeSource_layoutForCallIdAndLocation() {
+        UUID callId = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        byte[] bytes = RecordWriter.codeSource(callId, "file:/\u00e1");
+
+        // 0B                                type = CODE_SOURCE
+        // 00 00 00 18                       payload length = 24 (16 + 8)
+        // AA..AA                            callId (16 bytes)
+        // 66 69 6C 65 3A 2F C3 A1           "file:/\u00e1"
+        String expected = "0B" + "00000018"
+                + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                + "66696C653A2FC3A1";
+        assertArrayEquals(HEX.parseHex(expected), bytes);
+        assertEquals(new CodeSourceRecord(callId, "file:/\u00e1"), RecordReader.readAll(bytes).get(0));
     }
 
     // ============================================================

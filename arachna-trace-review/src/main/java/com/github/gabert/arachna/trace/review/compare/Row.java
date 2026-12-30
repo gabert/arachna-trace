@@ -43,6 +43,8 @@ public final class Row {
     /** The same call exists on the other side, but at a different point. */
     public boolean moved;
     public boolean hasMissingValues;
+    /** The user compares two requests that begin with different methods; only the calls inside are compared. */
+    public boolean differentStart;
     /** Message of a new error that this method caught without failing itself. */
     public String caughtError;
 
@@ -59,7 +61,7 @@ public final class Row {
 
     /** Renamed, moved to another class, or called with other parameter types. */
     public boolean isMatched() {
-        return onBothSides() && !before.methodKey().equals(now.methodKey());
+        return onBothSides() && !differentStart && !before.methodKey().equals(now.methodKey());
     }
 
     public boolean onBothSides() {

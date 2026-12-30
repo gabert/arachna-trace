@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 public final class RecordingReader {
 
     /** Tags the agent must emit for this reader. */
-    public static final String REQUIRED_TAGS = "TN,RI,TS,CL,CI,PI,AR,AX,RT,RE,TE,SQ";
+    public static final String REQUIRED_TAGS = "TN,RI,TS,CL,CI,PI,AR,AX,RT,RE,TE,SQ,CS";
 
     private static final Set<String> VALUES = Set.of("AR", "AX", "RE");
 
@@ -78,9 +78,11 @@ public final class RecordingReader {
         }
         UUID id = UUID.fromString(call.get("CI"));
         String sequence = call.getOrDefault("SQ", "|0");
-        tree.add(id, call.containsKey("PI") ? UUID.fromString(call.get("PI")) : null,
+        String codeSource = call.getOrDefault("CS", "|");
+        codeSource = codeSource.substring(codeSource.indexOf('|') + 1);
+        tree.add(id, call.containsKey("PI") ? UUID.fromString(call.get("PI")) : null, Long.parseLong(call.getOrDefault("TS", "0")),
                 Long.parseLong(sequence.substring(sequence.indexOf('|') + 1)), call.get("MS"),
-                Integer.parseInt(call.getOrDefault("CL", "0")), call.getOrDefault("RT", ParsedCall.UNFINISHED));
+                Integer.parseInt(call.getOrDefault("CL", "0")), call.getOrDefault("RT", ParsedCall.UNFINISHED), codeSource);
         try {
             tree.setValues(id, file, position, file.read(position, length));
         } catch (JsonProcessingException cutOff) {

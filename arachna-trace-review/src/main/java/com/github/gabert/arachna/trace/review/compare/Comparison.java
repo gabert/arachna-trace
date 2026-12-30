@@ -13,6 +13,7 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,19 @@ public final class Comparison {
     private static final int MAX_VALUES = 200;
     private static final int MAX_VALUES_OF_EQUAL_CALL = 20;
 
+    /**
+     * Two requests that are compared with each other.
+     *
+     * @param firstRow where its rows begin
+     * @param before   position in {@link #requestsBefore}, or -1 when it was made only after the change
+     * @param now      position in {@link #requestsNow}, or -1 when it was made only before the change
+     */
+    public record Request(int firstRow, int before, int now) {}
+
+    /** All requests of a run in the order in which they started. */
+    public final List<Call> requestsBefore;
+    public final List<Call> requestsNow;
+    public final List<Request> requests = new ArrayList<>();
     /** Rows in calling order; a parent always precedes its children. */
     public final List<Row> rows = new ArrayList<>();
     /** Source of the recorded methods, old and new version, null where missing. */
@@ -43,13 +57,20 @@ public final class Comparison {
     private final Map<String, String> keys = new HashMap<>();
 
     public Comparison(List<Call> before, List<Call> now, Noise noise, SourceTree oldSource, SourceTree newSource,
-                      MethodMatches matches)
-            throws IOException {
+                      MethodMatches matches) throws IOException {
+        this(before, now, noise, oldSource, newSource, matches, List.of());
+    }
+
+    /** @param chosen requests the user wants to compare with each other, as positions in the two runs */
+    public Comparison(List<Call> before, List<Call> now, Noise noise, SourceTree oldSource, SourceTree newSource,
+                      MethodMatches matches, List<Pair<Integer>> chosen) throws IOException {
         this.noise = noise;
         this.oldSource = oldSource;
         this.newSource = newSource;
         this.matches = matches;
-        addRows(requests(before), requests(now), -1);
+        this.requestsBefore = requests(before);
+        this.requestsNow = requests(now);
+        addRequests(chosen);
     }
 
     /** A test that drives the program is not a request itself; the calls it makes are. */
@@ -65,20 +86,47 @@ public final class Comparison {
         return requests;
     }
 
-    private void addRows(List<Call> before, List<Call> now, int parent) throws IOException {
+    private void addRequests(List<Pair<Integer>> chosen) throws IOException {
+        Map<Call, Integer> positionsBefore = positions(requestsBefore);
+        Map<Call, Integer> positionsNow = positions(requestsNow);
+        RequestPairs pairs = new RequestPairs(requestsBefore, requestsNow, this::keyOf);
         List<Integer> added = new ArrayList<>();
-        for (Pair<Call> pair : CallPairs.of(before, now, this::keyOf)) {
-            int index = rows.size();
-            Row row = new Row(parent, pair.before(), pair.now(), keyOf(pair.now() != null ? pair.now() : pair.before()));
-            rows.add(row);
-            added.add(index);
-            compareCode(row);
-            compareValues(row);
-            addRows(children(pair.before()), children(pair.now()), index);
-            conclude(row, rows.subList(index + 1, rows.size()));
-            forgetValuesNotShown(row);
+        for (Pair<Call> pair : pairs.align(chosen)) {
+            requests.add(new Request(rows.size(), positionsBefore.getOrDefault(pair.before(), -1), positionsNow.getOrDefault(pair.now(), -1)));
+            added.add(addRow(pairs.commonStart(pair), -1));
         }
         markMoved(added);
+    }
+
+    private static Map<Call, Integer> positions(List<Call> requests) {
+        Map<Call, Integer> positions = new IdentityHashMap<>();
+        for (int i = 0; i < requests.size(); i++) positions.put(requests.get(i), i);
+        return positions;
+    }
+
+    private void addRows(List<Call> before, List<Call> now, int parent) throws IOException {
+        List<Integer> added = new ArrayList<>();
+        for (Pair<Call> pair : CallPairs.of(before, now, this::keyOf)) added.add(addRow(pair, parent));
+        markMoved(added);
+    }
+
+    /** Adds a pair of calls and everything below it. Returns the index of its row. */
+    private int addRow(Pair<Call> pair, int parent) throws IOException {
+        int index = rows.size();
+        Row row = new Row(parent, pair.before(), pair.now(), keyOf(pair.now() != null ? pair.now() : pair.before()));
+        rows.add(row);
+        row.differentStart = row.onBothSides() && !keyOf(row.before).equals(row.key);
+        if (row.differentStart) {
+            sourceOf(row.key);
+            row.differs = true;
+        } else {
+            compareCode(row);
+            compareValues(row);
+        }
+        addRows(children(pair.before()), children(pair.now()), index);
+        conclude(row, rows.subList(index + 1, rows.size()));
+        forgetValuesNotShown(row);
+        return index;
     }
 
     /** Key of the method in the new version; recorded and written types can differ for generics. */
@@ -117,6 +165,11 @@ public final class Comparison {
             sources.put(key, source);
         }
         return source;
+    }
+
+    /** Old and new source of a changed method that was not recorded. */
+    public Pair<MethodSource> sourceOutside(String key) throws IOException {
+        return new Pair<>(oldSource.findExactly(matches.oldKey(key)), newSource.findExactly(key));
     }
 
     private void compareValues(Row row) {

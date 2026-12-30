@@ -23,6 +23,12 @@ public final class Call {
     public final boolean isPublic;
     /** Line in the calling method, 0 when unknown. */
     public final int callerLine;
+    /** Position in the recording of its JVM; identifies the call within a request. */
+    public final long sequence;
+    /** When it started, in milliseconds since 1970; 0 when unknown. */
+    public final long startedAt;
+    /** Where the JVM loaded the class from, empty when unknown. */
+    public final String codeSource;
     public final List<Call> children = new ArrayList<>();
 
     private final String key;
@@ -34,13 +40,16 @@ public final class Call {
     private String result = "null";
     private String error;
 
-    Call(Method method, int callerLine, Outcome outcome) {
+    Call(Method method, long startedAt, long sequence, int callerLine, Outcome outcome, String codeSource) {
+        this.startedAt = startedAt;
+        this.sequence = sequence;
         this.className = method.className();
         this.method = method.name();
         this.isPublic = method.isPublic();
         this.key = method.key();
         this.callerLine = callerLine;
         this.outcome = outcome;
+        this.codeSource = codeSource;
     }
 
     /** Remembers where the values are, and the few short texts that are needed again and again. */

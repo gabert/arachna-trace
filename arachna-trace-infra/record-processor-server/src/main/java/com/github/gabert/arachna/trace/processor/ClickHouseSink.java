@@ -223,6 +223,7 @@ public class ClickHouseSink implements RecordSink {
         row.put("return_type", c.returnType() != null ? c.returnType() : "VOID");
         row.put("this_id", thisId);
         row.put("seq", c.seq());
+        row.put("code_source", nullToEmpty(c.codeSource()));
         callBuffer.add(row);
     }
 

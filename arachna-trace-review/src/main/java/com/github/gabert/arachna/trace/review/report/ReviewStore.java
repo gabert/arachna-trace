@@ -17,14 +17,14 @@ import java.util.stream.Stream;
 /** Keeps every review in a folder of its own, outside of the project and of git. */
 public final class ReviewStore {
 
-    static final String PAGE = "review.html";
+    public static final String PAGE = "review.html";
     static final String TITLE = "title.txt";
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final Path root;
 
-    ReviewStore(Path root) {
+    public ReviewStore(Path root) {
         this.root = root;
     }
 
@@ -33,6 +33,11 @@ public final class ReviewStore {
     }
 
     public Path create(String project) throws IOException {
+        return createFolder(root, project);
+    }
+
+    /** The name starts with the time, so that sorting by name gives the order in which they were made. */
+    static Path createFolder(Path root, String project) throws IOException {
         Files.createDirectories(root);
         String name = LocalDateTime.now().format(TIME) + "-" + project.replaceAll("[^\\w.-]", "_");
         for (int i = 1; ; i++) {
@@ -63,18 +68,25 @@ public final class ReviewStore {
             }
             return folder;
         }
+        List<Path> all = of(repository, project);
+        if (!all.isEmpty()) return all.get(all.size() - 1);
+        throw new ReviewException("There is no review of this project that can be kept. Run one first.");
+    }
+
+    /** Folders of the finished reviews of this project, the oldest first. */
+    public List<Path> of(Path repository, Path project) throws IOException, InterruptedException {
+        List<Path> found = new ArrayList<>();
+        if (!Files.isDirectory(root)) return found;
         String address = OldVersion.addressOf(repository);
         String place = ReviewFacts.folder(repository, project);
-        if (Files.isDirectory(root)) {
-            try (Stream<Path> folders = Files.list(root)) {
-                for (Path folder : folders.sorted(Comparator.reverseOrder()).toList()) {
-                    if (!Files.exists(folder.resolve(PAGE))) continue;
-                    ReviewFacts facts = ReviewFacts.read(folder);
-                    if (facts != null && address.equals(facts.repository()) && Objects.equals(place, facts.folder())) return folder;
-                }
+        try (Stream<Path> folders = Files.list(root)) {
+            for (Path folder : folders.sorted().toList()) {
+                if (!Files.exists(folder.resolve(PAGE))) continue;
+                ReviewFacts facts = ReviewFacts.read(folder);
+                if (facts != null && address.equals(facts.repository()) && Objects.equals(place, facts.folder())) found.add(folder);
             }
         }
-        throw new ReviewException("There is no review of this project that can be kept. Run one first.");
+        return found;
     }
 
     public static String titleOf(Path review) throws IOException {

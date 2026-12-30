@@ -2,6 +2,7 @@ package com.github.gabert.arachna.trace.renderer;
 
 import com.github.gabert.arachna.trace.recorder.record.ArgumentsExitRecord;
 import com.github.gabert.arachna.trace.recorder.record.ArgumentsRecord;
+import com.github.gabert.arachna.trace.recorder.record.CodeSourceRecord;
 import com.github.gabert.arachna.trace.recorder.record.ExceptionRecord;
 import com.github.gabert.arachna.trace.recorder.record.MethodEndRecord;
 import com.github.gabert.arachna.trace.recorder.record.MethodStartRecord;
@@ -33,7 +34,7 @@ public final class RecordRenderer {
     private static final String DELIMITER = ";";
     private static final Set<String> ALL_TAGS = Set.of(
             "VR", "MS", "SI", "TN", "RI", "TS", "CL", "TI", "AR", "AX", "RT", "RE", "TE",
-            "CI", "PI", "SQ");
+            "CI", "PI", "SQ", "CS");
 
     private RecordRenderer() {}
 
@@ -109,6 +110,9 @@ public final class RecordRenderer {
             // interleaving where SQ may not be adjacent to its MS.
             String value = (s.callId() != null ? s.callId().toString() : "") + "|" + s.seq();
             return List.of(tag("SQ", value));
+        }
+        if (record instanceof CodeSourceRecord c) {
+            return List.of(tag("CS", (c.callId() != null ? c.callId().toString() : "") + "|" + c.location()));
         }
         // Sealed permits clause guarantees this is unreachable in correct code.
         throw new IllegalStateException("Unhandled TraceRecord subtype: " + record.getClass());

@@ -43,20 +43,30 @@ public final class Scenario {
         this.agent = unpackAgent(output);
     }
 
-    /** Runs the command until it ends, or until {@code finished} says that the user is done. */
-    public Run record(Path directory, String name, RecordStore store, Shell.WaitForUser finished)
-            throws IOException, InterruptedException {
-        Path log = logOf(name);
-        Path config = output.resolve(name + ".cfg");
-        String options = "\"-javaagent:" + agent + "=config=" + config + "\"";
-        String existing = System.getenv(JAVA_OPTIONS);
+    /** Runs the command until it ends and records everything it does. */
+    public Run record(Path directory, String name, RecordStore store) throws IOException, InterruptedException {
         int exitCode;
         try (RecordReceiver receiver = new RecordReceiver(store, output)) {
-            Files.write(config, agentConfig(receiver.agentSettings()), StandardCharsets.UTF_8);
-            exitCode = Shell.run(directory, command,
-                    Map.of(JAVA_OPTIONS, existing == null ? options : existing + " " + options), log.toFile(), finished);
+            exitCode = Shell.run(directory, command, environment(name, receiver.agentSettings()), logOf(name).toFile());
         }
-        return new Run(store, log, exitCode, countFailedCaptures(log));
+        return new Run(store, logOf(name), exitCode, countFailedCaptures(logOf(name)));
+    }
+
+    /** Starts the command for a user who decides what is recorded. */
+    public Application start(Path directory, String name) throws IOException {
+        return Application.start(this, directory, name, output);
+    }
+
+    String command() {
+        return command;
+    }
+
+    Map<String, String> environment(String name, Map<String, String> ofThisRun) throws IOException {
+        Path config = output.resolve(name + ".cfg");
+        Files.write(config, agentConfig(ofThisRun), StandardCharsets.UTF_8);
+        String options = "\"-javaagent:" + agent + "=config=" + config + "\"";
+        String existing = System.getenv(JAVA_OPTIONS);
+        return Map.of(JAVA_OPTIONS, existing == null ? options : existing + " " + options);
     }
 
     /** The agent is only needed while programs run; the evidence does not include it. */
@@ -78,11 +88,11 @@ public final class Scenario {
         return target;
     }
 
-    private List<String> agentConfig(Map<String, String> destination) {
+    private List<String> agentConfig(Map<String, String> ofThisRun) {
         List<String> patterns = new ArrayList<>();
         for (String name : packages) patterns.add(name.trim().replace(".", "\\.") + "\\..*");
         Map<String, String> settings = new LinkedHashMap<>(agentSettings);
-        settings.putAll(destination);
+        settings.putAll(ofThisRun);
         settings.put("matchers_include", String.join(",", patterns));
         settings.put("emit_tags", RecordingReader.REQUIRED_TAGS);
         settings.put("expand_this", "false");
@@ -90,7 +100,8 @@ public final class Scenario {
         return settings.entrySet().stream().map(setting -> setting.getKey() + "=" + setting.getValue()).toList();
     }
 
-    private static long countFailedCaptures(Path log) throws IOException {
+    /** Calls the agent could not record, as it reports them in the output of the program. */
+    public static long countFailedCaptures(Path log) throws IOException {
         try (var lines = Files.lines(log, StandardCharsets.ISO_8859_1)) {
             return lines.filter(line -> line.contains("[ArachnaTrace] Error recording")
                     || line.contains("[ArachnaTrace] HTTP destination")).count();

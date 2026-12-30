@@ -297,7 +297,7 @@ class ClickHouseSinkTest {
         ParsedCall build() {
             return new ParsedCall(callId, parentCallId, sessionId, requestId, "t",
                     tsIn, tsOut, "F.f()V", 1, "VOID",
-                    thisIdRef, thisJson, argsJson, argsExitJson, returnJson, 0L);
+                    thisIdRef, thisJson, argsJson, argsExitJson, returnJson, 0L, null);
         }
     }
 

@@ -93,7 +93,7 @@ final class Database {
 
     /** One JSON object per line. */
     InputStream calls(UUID run) throws IOException {
-        return clickHouse.query("SELECT call_id, parent_call_id, signature, caller_line, seq, toString(return_type) AS return_type, "
+        return clickHouse.query("SELECT call_id, parent_call_id, signature, caller_line, seq, code_source, toString(return_type) AS return_type, "
                 + "toUnixTimestamp64Milli(ts_in) AS ts_in, toUnixTimestamp64Milli(ts_out) AS ts_out "
                 + "FROM calls WHERE agent_run_id = {run:UUID} FORMAT JSONEachRow", Map.of("run", run.toString()));
     }

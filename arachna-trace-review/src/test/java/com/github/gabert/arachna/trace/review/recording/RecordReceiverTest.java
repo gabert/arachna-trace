@@ -24,6 +24,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -57,7 +58,7 @@ class RecordReceiverTest {
         assertEquals(0, recording.damaged());
 
         List<String> lines = Files.readAllLines(onlyFile());
-        assertEquals("VR;1.4", lines.get(0));
+        assertEquals("VR;1.5", lines.get(0));
         assertEquals(2, lines.stream().filter(line -> line.startsWith("MS;")).count());
         assertEquals(2, lines.stream().filter(line -> line.startsWith("TE;")).count());
     }
@@ -70,6 +71,18 @@ class RecordReceiverTest {
         Call root = RecordingReader.read(folder).roots().get(0);
         assertEquals(Call.Outcome.UNFINISHED, root.outcome());
         assertEquals(Call.Outcome.VALUE, root.children.get(0).outcome());
+    }
+
+    @Test
+    void showsRequestsAndRunningCallsWhileTheProgramRuns() throws Exception {
+        LiveCalls live = new LiveCalls();
+        assertFalse(live.anyRunning());
+        live.add(join(RecordWriter.version(), start(outer, null, 1), start(inner, outer, 2), end(inner, "done")));
+        assertTrue(live.anyRunning());
+        live.add(join(end(outer, "done"), start(UUID.randomUUID(), null, 3)));
+
+        assertEquals(List.of(new LiveCalls.Request(1001, 1), new LiveCalls.Request(1003, 3)), live.requests());
+        assertEquals(3, live.calls());
     }
 
     @Test

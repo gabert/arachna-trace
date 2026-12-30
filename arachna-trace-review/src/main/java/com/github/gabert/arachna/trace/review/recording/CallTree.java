@@ -23,17 +23,23 @@ public final class CallTree {
 
     private final Map<UUID, Entry> entries = new HashMap<>();
     private final Map<String, Call.Method> methods = new HashMap<>();
+    /** Each location once, because every call names one. */
+    private final Map<String, String> codeSources = new HashMap<>();
     private long start = Long.MAX_VALUE;
     private long end;
 
     /**
-     * @param parent  null for an outermost call
-     * @param outcome how the call ended, with the names used by the processor
+     * @param parent     null for an outermost call
+     * @param startedAt  in milliseconds since 1970, 0 when unknown
+     * @param outcome    how the call ended, with the names used by the processor
+     * @param codeSource where the class was loaded from, empty when unknown
      */
-    public void add(UUID id, UUID parent, long sequence, String signature, int callerLine, String outcome) throws IOException {
+    public void add(UUID id, UUID parent, long startedAt, long sequence, String signature, int callerLine, String outcome,
+                    String codeSource) throws IOException {
         Call.Method method = methods.get(signature);
         if (method == null) methods.put(signature, method = method(signature));
-        entries.put(id, new Entry(new Call(method, callerLine, Call.Outcome.valueOf(outcome)), parent, sequence));
+        entries.put(id, new Entry(new Call(method, startedAt, sequence, callerLine, Call.Outcome.valueOf(outcome),
+                codeSources.computeIfAbsent(codeSource, source -> source)), parent));
     }
 
     /** Lines AR, AX and RE of the call, as they are at this place of the file. */
@@ -66,7 +72,7 @@ public final class CallTree {
 
     private List<Call> link() {
         List<Call> roots = new ArrayList<>();
-        entries.values().stream().sorted(Comparator.comparingLong(Entry::sequence)).forEach(entry -> {
+        entries.values().stream().sorted(Comparator.comparingLong((Entry entry) -> entry.call.sequence)).forEach(entry -> {
             Entry parent = entry.parent == null ? null : entries.get(entry.parent);
             (parent == null ? roots : parent.call.children).add(entry.call);
         });
@@ -93,5 +99,5 @@ public final class CallTree {
                 .toList();
     }
 
-    private record Entry(Call call, UUID parent, long sequence) {}
+    private record Entry(Call call, UUID parent) {}
 }

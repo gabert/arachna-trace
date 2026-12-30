@@ -1,50 +1,42 @@
 package com.github.gabert.arachna.trace.review;
 
-import com.github.gabert.arachna.trace.review.compare.Comparison;
 import com.github.gabert.arachna.trace.review.compare.Noise;
-import com.github.gabert.arachna.trace.review.recording.LocalStore;
 import com.github.gabert.arachna.trace.review.recording.RecordStore;
 import com.github.gabert.arachna.trace.review.recording.Recording;
 import com.github.gabert.arachna.trace.review.report.Evidence;
 import com.github.gabert.arachna.trace.review.report.Report;
 import com.github.gabert.arachna.trace.review.report.ReviewFacts;
 import com.github.gabert.arachna.trace.review.report.ReviewStore;
+import com.github.gabert.arachna.trace.review.report.RunStore;
+import com.github.gabert.arachna.trace.review.report.RunStore.Stored;
+import com.github.gabert.arachna.trace.review.report.SavedRun;
+import com.github.gabert.arachna.trace.review.run.Application;
 import com.github.gabert.arachna.trace.review.run.BuildCheck;
+import com.github.gabert.arachna.trace.review.run.CodeVersion;
 import com.github.gabert.arachna.trace.review.run.OldVersion;
 import com.github.gabert.arachna.trace.review.run.ReviewException;
 import com.github.gabert.arachna.trace.review.run.ReviewedCode;
 import com.github.gabert.arachna.trace.review.run.Scenario;
-import com.github.gabert.arachna.trace.review.run.Shell;
+import com.github.gabert.arachna.trace.review.run.Snapshot;
 import com.github.gabert.arachna.trace.review.server.ReviewClient;
 import com.github.gabert.arachna.trace.review.server.ServerStore;
 import com.github.gabert.arachna.trace.review.server.TemporaryFolder;
-import com.github.gabert.arachna.trace.review.source.MethodMatches;
 import com.github.gabert.arachna.trace.review.source.SourceTree;
 
-import java.awt.Desktop;
-import java.awt.GraphicsEnvironment;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.OffsetDateTime;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
-/** Runs a scenario on the old and the new code and writes the page that compares them. */
+/** Runs a program on the old and the new code and writes the page that compares them. */
 public final class ReviewCli {
 
     private final ReviewOptions options;
-    /** Null when everything stays on this computer. */
-    private ReviewClient server;
-    private URI records;
-    private final List<ServerStore> onServer = new ArrayList<>();
-    private final List<Recording> opened = new ArrayList<>();
     private final ReviewStore store = ReviewStore.inHomeDirectory();
 
     private ReviewCli(ReviewOptions options) {
@@ -52,21 +44,25 @@ public final class ReviewCli {
     }
 
     public static void main(String[] arguments) throws Exception {
+        String command = arguments.length > 0 && !arguments[0].startsWith("--") ? arguments[0] : "";
         try {
-            if (arguments.length == 1 && arguments[0].equals("list")) {
-                ReviewStore.inHomeDirectory().list().forEach(System.out::println);
-                return;
-            }
-            if (arguments.length > 0 && arguments[0].equals("keep")) {
-                keep(new ReviewOptions(Arrays.copyOfRange(arguments, 1, arguments.length)));
-                return;
-            }
-            ReviewOptions options = new ReviewOptions(arguments);
-            if (options.isSet("help") || options.get("scenario") == null && options.get("app") == null) {
+            ReviewOptions options = new ReviewOptions(command.isEmpty() ? arguments : Arrays.copyOfRange(arguments, 1, arguments.length));
+            if (options.isSet("help")) {
                 System.out.println(ReviewOptions.HELP);
                 return;
             }
-            new ReviewCli(options).review();
+            switch (command) {
+                case "list" -> ReviewStore.inHomeDirectory().list().forEach(System.out::println);
+                case "keep" -> keep(options);
+                case "before" -> new ReviewCli(options).before();
+                case "after" -> new ReviewCli(options).after();
+                case "" -> {
+                    if (options.get("scenario") != null || options.isGiven("app")) new ReviewCli(options).review();
+                    else if (System.console() != null) Cockpit.run(options);
+                    else System.out.println(ReviewOptions.HELP);
+                }
+                default -> throw new ReviewException("I do not understand '" + command + "'. Use --help to see the options.");
+            }
         } catch (ReviewException problem) {
             System.err.println(problem.getMessage());
             System.exit(1);
@@ -74,10 +70,6 @@ public final class ReviewCli {
     }
 
     private static void keep(ReviewOptions options) throws IOException, InterruptedException {
-        if (options.isSet("help")) {
-            System.out.println(ReviewOptions.HELP);
-            return;
-        }
         Path project = options.project();
         Path repository = OldVersion.repositoryOf(project);
         String server = options.get("server");
@@ -104,8 +96,70 @@ public final class ReviewCli {
         say("It contains recorded values in plain text. If the folder is a git repository, commit and push it there.");
     }
 
+    /** Records the program as it is now. The code can be changed afterwards, in the same folder. */
+    private void before() throws IOException, InterruptedException {
+        if (options.get("app") == null && options.get("scenario") == null) {
+            throw new ReviewException("Say how to start the application, e.g. before --app \"mvn spring-boot:run\".");
+        }
+        Recordings where = connect();
+        boolean byHand = options.get("app") != null;
+        Stored saved = recordRun(SavedRun.BEFORE, byHand ? options.get("app") : options.get("scenario"), byHand, where, Set.of());
+        int requests = saved.run().requests().size();
+        say("Recorded " + requests + (requests == 1 ? " request." : " requests."));
+        say("Now the code can be changed. Then record it again and compare, in this folder:");
+        say("  java -jar arachna-review.jar after");
+    }
+
+    /** Records the changed program and compares it with the last recording from before. */
+    private void after() throws IOException, InterruptedException {
+        Path project = options.project();
+        Path repository = OldVersion.repositoryOf(project);
+        Stored before = RunStore.inHomeDirectory().lastBefore(project);
+        SavedRun earlier = before.run();
+        SourceTree oldSource = new SourceTree(before.folder().resolve(SavedRun.CODE));
+        say("Comparing your code with " + earlier.base().description() + ", recorded " + earlier.created());
+        if (new SourceTree(repository).changedSince(oldSource).isEmpty()) {
+            throw new ReviewException("The Java code has not changed since the recording of " + earlier.created() + ".");
+        }
+        Recordings where = connect();
+        where.open(earlier, before.folder(), before.folder()); // says at once when it is stored elsewhere
+        Stored now = recordRun(SavedRun.AFTER, earlier.command(), earlier.byHand(), where, oldSource.mainPackages());
+        say("Comparing");
+        try (OpenReview review = OpenReview.of(before, now, options.get("title"), where, store, repository, project)) {
+            show(review, where);
+        }
+    }
+
+    private Stored recordRun(String name, String command, boolean byHand, Recordings where, Set<String> morePackages)
+            throws IOException, InterruptedException {
+        Path project = options.project();
+        Path repository = OldVersion.repositoryOf(project);
+        Path folder = RunStore.inHomeDirectory().create(project.getFileName().toString());
+        try {
+            ReviewedCode code = ReviewedCode.of(repository);
+            SourceTree source = new SourceTree(repository);
+            Snapshot.take(repository, source, folder.resolve(SavedRun.CODE));
+            Scenario scenario = new Scenario(command, packages(source, morePackages), options.agentSettings(), folder);
+            RecordStore recorded = where.create(folder.resolve(SavedRun.RECORDINGS), folder);
+            Scenario.Run run;
+            try {
+                run = record(scenario, project, "output", "your code", recorded, byHand);
+            } finally {
+                scenario.removeAgent();
+            }
+            SavedRun saved = SavedRun.of(run, project, name, code, command, byHand, Recordings.onServer(recorded));
+            saved.write(folder);
+            return new Stored(folder, saved);
+        } finally {
+            if (!SavedRun.isIn(folder)) {
+                ReviewStore.delete(folder.resolve(SavedRun.CODE));
+                ReviewStore.deleteIfEmpty(folder);
+            }
+        }
+    }
+
     private void review() throws IOException, InterruptedException {
-        connect();
+        Recordings where = connect();
         Path project = options.project();
         Path repository = OldVersion.repositoryOf(project);
         OldVersion.Base base = OldVersion.find(repository, options.get("base"));
@@ -113,7 +167,7 @@ public final class ReviewCli {
         Path output = store.create(project.getFileName().toString());
         Path old = Files.createDirectories(output.resolve("old-version"));
         try {
-            say("Comparing your code with " + base.name() + " (" + base.commit().substring(0, 7) + ")");
+            say("Comparing your code with " + base.description());
             OldVersion.unpack(repository, base, old);
             SourceTree newSource = new SourceTree(repository);
             SourceTree oldSource = new SourceTree(old);
@@ -126,95 +180,69 @@ public final class ReviewCli {
             if (!options.isSet("old-tests")) OldVersion.useCurrentTests(repository, old);
             for (String file : options.list("copy")) OldVersion.copyLocalFile(repository, old, file);
 
-            Path page = recordAndCompare(project, old.resolve(repository.relativize(project)), old, output,
-                    packages(newSource), changed, oldSource, newSource,
-                    Report.about(options.get("title"), code, base));
-            new ReviewFacts(output.getFileName().toString(), options.get("title"), OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(),
-                    OldVersion.userOf(repository), OldVersion.addressOf(repository), ReviewFacts.folder(repository, project),
-                    code, base, options.get("app") != null ? options.get("app") : options.get("scenario"),
-                    options.get("app") != null, runIds(), null, null).write(output);
-            say("Done: " + page);
-            if (server != null) say("When the code is committed, share it with: java -jar arachna-review.jar keep");
-            if (!options.isSet("no-open")) open(page);
+            try (OpenReview review = new OpenReview(output, Report.about(options.get("title"),
+                    CodeVersion.of(repository, base.name(), base.commit(), ""), CodeVersion.of(repository, code.branch(), code.commit(), CodeVersion.now())))) {
+                recordAndCompare(review, where, project, old.resolve(repository.relativize(project)), old, changed, oldSource, newSource);
+                Report report = review.report();
+                review.describe(options.get("title"), repository, project, code, base, !where.onServer() ? null
+                        : Stream.of(report.before, report.now).flatMap(run -> ((ServerStore) run.recorded()).runIds().stream()).toList());
+                show(review, where);
+            }
         } finally {
-            for (Recording recording : opened) recording.close();
             ReviewStore.delete(old);
             ReviewStore.deleteIfEmpty(output);
         }
     }
 
-    /** With a server in the options, the recordings are stored there. It is checked before anything takes time. */
-    private void connect() throws IOException, InterruptedException {
-        if (options.get("server") == null) return;
-        server = new ReviewClient(options.get("server"), System.getenv(ReviewClient.PASSWORD));
-        records = server.connect();
-        say("Storing the recordings on " + options.get("server"));
+    private Recordings connect() throws IOException, InterruptedException {
+        Recordings where = Recordings.connect(options);
+        if (where.onServer()) say("Storing the recordings on " + options.get("server"));
+        return where;
     }
 
-    private RecordStore storeFor(String name, Path output) {
-        if (server == null) return new LocalStore(output.resolve("recordings").resolve(name));
-        ServerStore store = new ServerStore(server, records, System.getenv(ReviewClient.PASSWORD), output);
-        onServer.add(store);
-        return store;
-    }
-
-    private Collection<String> runIds() {
-        return server == null ? null : onServer.stream().flatMap(store -> store.runIds().stream()).toList();
-    }
-
-    private Collection<String> packages(SourceTree source) {
-        Collection<String> packages = options.list("packages").isEmpty() ? source.mainPackages() : options.list("packages");
-        if (packages.isEmpty()) {
-            throw new ReviewException("I could not find the packages of this project. Name them with --packages com.example");
-        }
+    private Collection<String> packages(SourceTree source, Set<String> more) {
+        Collection<String> packages = options.packages(source, more);
         say("Recording " + String.join(", ", packages));
         return packages;
     }
 
-    private Path recordAndCompare(Path newProject, Path oldProject, Path old, Path output, Collection<String> packages,
-                                  Set<String> changed, SourceTree oldSource, SourceTree newSource, Report report)
-            throws IOException, InterruptedException {
-        boolean byHand = options.get("app") != null;
+    private void recordAndCompare(OpenReview review, Recordings where, Path newProject, Path oldProject, Path old,
+                                  Set<String> changed, SourceTree oldSource, SourceTree newSource) throws IOException, InterruptedException {
+        Report report = review.report();
+        boolean byHand = options.isGiven("app");
         report.scenario = byHand ? options.get("app") : options.get("scenario");
         report.byHand = byHand;
         BuildCheck.refuseInstall(report.scenario);
-        Scenario scenario = new Scenario(report.scenario, packages, options.agentSettings(), output);
-
-        Recording before;
-        Recording now;
-        Noise noise;
+        Scenario scenario = new Scenario(report.scenario, packages(newSource, Set.of()), options.agentSettings(), review.folder);
+        Path recordings = review.folder.resolve("recordings");
         try {
-            report.before = record(scenario, output, oldProject, "before", "the old code", byHand);
-            before = read(report.before, "the old code");
+            report.before = record(scenario, oldProject, "before", "the old code", where.create(recordings.resolve("before"), review.folder), byHand);
+            Recording before = review.load(report.before);
             checkModules(report, before, changed, old, oldSource, newSource);
-            report.now = record(scenario, output, newProject, "now", "your code", byHand);
-            now = read(report.now, "your code");
+            report.now = record(scenario, newProject, "now", "your code", where.create(recordings.resolve("now"), review.folder), byHand);
+            Recording now = review.load(report.now);
+            Noise noise;
             if (byHand || options.isSet("once")) {
                 noise = Noise.byForm(before, now);
             } else {
-                Scenario.Run again = record(scenario, output, oldProject, "before-again", "the old code again, to find values that always differ", false);
-                noise = Noise.between(before, read(again, "the old code"));
-                opened.remove(opened.size() - 1).close(); // frees the memory of its calls
+                Scenario.Run again = record(scenario, oldProject, "before-again", "the old code again, to find values that always differ",
+                        where.create(recordings.resolve("before-again"), review.folder), false);
+                try (Recording same = again.recorded().load()) {
+                    noise = Noise.between(before, same);
+                }
             }
+            say("Comparing");
+            review.compare(before, now, noise, changed, oldSource, newSource);
         } finally {
             scenario.removeAgent();
         }
-        say("Comparing");
-        report.damaged = before.damaged() + now.damaged();
-        report.changed = changed;
-        report.matches = MethodMatches.between(oldSource, newSource, changed);
-        report.projectModules = newSource.allModules();
-        report.moduleOf = className -> moduleOf(className, oldSource, newSource);
-        report.comparison = new Comparison(before.roots(), now.roots(), noise, oldSource, newSource, report.matches);
-        report.noise = noise.values();
-        return report.write(output);
     }
 
     /** The same command runs on both versions, so the first run already shows whether it uses the right code. */
     private void checkModules(Report report, Recording before, Set<String> changed, Path old,
                               SourceTree oldSource, SourceTree newSource) throws IOException {
         Set<String> used = modules(before.classNames(), oldSource, newSource);
-        Set<String> changedModules = modules(changed.stream().map(SourceTree::classOf).toList(), oldSource, newSource);
+        Set<String> changedModules = changedModules(changed, oldSource, newSource);
         Set<String> usedFromOutside = BuildCheck.modulesNotBuilt(old, oldSource, used);
         Set<String> wrong = new TreeSet<>(usedFromOutside);
         wrong.retainAll(changedModules);
@@ -224,66 +252,73 @@ public final class ReviewCli {
         report.changedModulesNotBuilt.removeAll(usedFromOutside);
     }
 
+    private static Set<String> changedModules(Set<String> changed, SourceTree oldSource, SourceTree newSource) {
+        return modules(changed.stream().map(SourceTree::classOf).toList(), oldSource, newSource);
+    }
+
     private static Set<String> modules(Collection<String> classNames, SourceTree oldSource, SourceTree newSource) {
         Set<String> modules = new TreeSet<>();
         for (String className : classNames) {
-            String module = moduleOf(className, oldSource, newSource);
+            String module = OpenReview.moduleOf(className, oldSource, newSource);
             if (module != null) modules.add(module);
         }
         return modules;
     }
 
-    private static String moduleOf(String className, SourceTree oldSource, SourceTree newSource) {
-        String module = newSource.moduleOf(className);
-        return module != null ? module : oldSource.moduleOf(className);
-    }
-
-    private Scenario.Run record(Scenario scenario, Path output, Path project, String name, String what, boolean byHand)
+    private Scenario.Run record(Scenario scenario, Path project, String name, String what, RecordStore recorded, boolean byHand)
             throws IOException, InterruptedException {
         say("Running " + what);
-        Shell.WaitForUser user = !byHand ? null : program -> {
-            say("  Wait until the application is ready, then click through your case.");
-            say("  Press Enter here when you are done. (Its output: " + scenario.logOf(name) + ")");
-            waitForEnter(program);
-            say("  Stopping it");
-        };
-        Scenario.Run run = scenario.record(project, name, storeFor(name, output), user);
+        Scenario.Run run = byHand ? recordByHand(scenario, project, name, recorded) : scenario.record(project, name, recorded);
         if (run.exitCode() != 0) say("  The command ended with an error (exit code " + run.exitCode() + "). See " + run.log());
         return run;
     }
 
-    private static void waitForEnter(Process program) throws IOException, InterruptedException {
-        while (program.isAlive()) {
+    private Scenario.Run recordByHand(Scenario scenario, Path project, String name, RecordStore recorded) throws IOException, InterruptedException {
+        int exitCode;
+        try (Application application = scenario.start(project, name)) {
+            say("  Wait until the application is ready and go to where your case begins. (Its output: " + application.log() + ")");
+            say("  Nothing is recorded yet. Press Enter here to start recording.");
+            if (waitForEnter(application::isRunning)) {
+                application.startLogging(recorded);
+                say("  Recording. Click through your case, then press Enter here to end the recording.");
+                waitForEnter(application::isRunning);
+                if (!application.endLogging() && application.isRunning()) say("  Some calls are still running. They are recorded without their end.");
+            }
+            say(application.isRunning() ? "  Recording ended, stopping the application" : "  The application ended by itself.");
+            exitCode = application.exitCode();
+        }
+        return new Scenario.Run(recorded, scenario.logOf(name), exitCode, Scenario.countFailedCaptures(scenario.logOf(name)));
+    }
+
+    /** With a person at the keyboard, requests can be named and paired on the page until they press Enter. */
+    private void show(OpenReview review, Recordings where) throws IOException, InterruptedException {
+        say("Done: " + review.page());
+        if (where.onServer()) say("When the code is committed, share it with: java -jar arachna-review.jar keep");
+        if (options.isSet("no-open")) return;
+        if (System.console() == null && !review.report().byHand) {
+            Browser.open(review.page().toUri());
+            return;
+        }
+        if (!Browser.open(review.live())) say("Open the page yourself, no browser could be started.");
+        say("On the page you can name requests and select which ones to compare: " + review.live());
+        say("Everything is saved at once. Press Enter here when you are done; afterwards the page can only be read.");
+        waitForEnter(() -> true);
+    }
+
+    /** Returns false when {@code running} ended before the user pressed Enter. */
+    private static boolean waitForEnter(BooleanSupplier running) throws IOException, InterruptedException {
+        while (running.getAsBoolean()) {
             if (System.in.available() > 0) {
                 int typed = System.in.read();
                 if (typed == '\n' || typed == '\r') {
                     while (System.in.available() > 0) System.in.read();
-                    return;
+                    return true;
                 }
             } else {
                 Thread.sleep(100);
             }
         }
-        say("  The application ended by itself.");
-    }
-
-    private Recording read(Scenario.Run run, String what) throws IOException, InterruptedException {
-        Recording recording = run.recorded().load();
-        opened.add(recording);
-        if (recording.roots().isEmpty()) {
-            throw new ReviewException("Nothing was recorded for " + what + ".\n"
-                    + "Either the command failed, or the recorded packages are not the ones it uses (--packages).\n"
-                    + "Its output is in " + run.log());
-        }
-        return recording;
-    }
-
-    private static void open(Path page) {
-        try {
-            if (!GraphicsEnvironment.isHeadless() && Desktop.isDesktopSupported()) Desktop.getDesktop().browse(page.toUri());
-        } catch (IOException | UnsupportedOperationException noBrowser) {
-            say("Open the page yourself; no browser could be started.");
-        }
+        return false;
     }
 
     private static void say(String text) {

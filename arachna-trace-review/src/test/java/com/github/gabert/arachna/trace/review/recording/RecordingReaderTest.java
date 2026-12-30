@@ -28,6 +28,8 @@ class RecordingReaderTest {
         assertEquals(1, recording.roots().size());
         assertEquals("a.b.C.run(Map,Inner,int[])", root.methodKey());
         assertTrue(root.isPublic);
+        assertEquals(1000, root.startedAt);
+        assertEquals(1001, root.children.get(0).startedAt);
         assertEquals("35.00", Values.text(root.values().received().get("x")));
         assertEquals("36.00", Values.text(root.values().receivedAtExit().get("x")));
         assertFalse(root.children.get(0).isPublic);

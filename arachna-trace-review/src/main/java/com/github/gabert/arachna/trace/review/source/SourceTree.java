@@ -23,6 +23,7 @@ public final class SourceTree {
     private static final String MAIN = "src/main/java/";
     private static final Set<String> SKIPPED = Set.of("target", "build", "out", "bin", "node_modules");
 
+    private final Path root;
     /** Relative path with forward slashes to file. */
     private final Map<String, Path> files = new TreeMap<>();
     private final Map<Path, Map<String, MethodSource>> parsed = new HashMap<>();
@@ -30,6 +31,7 @@ public final class SourceTree {
     private final Map<String, Optional<String>> modules = new HashMap<>();
 
     public SourceTree(Path root) throws IOException {
+        this.root = root;
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
@@ -51,6 +53,15 @@ public final class SourceTree {
         });
     }
 
+    Path root() {
+        return root;
+    }
+
+    /** All Java files, relative to the root, with forward slashes. */
+    public Set<String> paths() {
+        return files.keySet();
+    }
+
     /** The method's source, or null when the project does not contain it. */
     public MethodSource find(String className, String methodKey) throws IOException {
         for (Path file : filesOfClass(className)) {
@@ -65,7 +76,7 @@ public final class SourceTree {
         return null;
     }
 
-    MethodSource findExactly(String methodKey) throws IOException {
+    public MethodSource findExactly(String methodKey) throws IOException {
         for (Path file : filesOfClass(classOf(methodKey))) {
             MethodSource method = methods(file).get(methodKey);
             if (method != null) return method;

@@ -226,6 +226,14 @@ class RecordRendererTest {
         assertEquals(List.of("SQ;|7"), result.lines());
     }
 
+    @Test
+    void renderCodeSourceRecord_formatIsCallIdPipeLocation() {
+        UUID callId = UUID.fromString("11111111-2222-3333-4444-555555555555");
+        RecordRenderer.Result result = RecordRenderer.render(RecordWriter.codeSource(callId, "file:/shop/target/classes/"));
+
+        assertEquals(List.of("CS;11111111-2222-3333-4444-555555555555|file:/shop/target/classes/"), result.lines());
+    }
+
     // --- emit_tags filtering ---
 
     @Test

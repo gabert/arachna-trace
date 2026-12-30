@@ -25,6 +25,7 @@ public class AgentConfig {
     private final int maxValueSize;
     private final int bufferMaxRecordsPerThread;
     private final String instrumentationInventory;
+    private final String recordWhileFileExists;
     private final String destination;
     private final Set<String> emitTags;
     private final String codeVersion;
@@ -46,6 +47,7 @@ public class AgentConfig {
         this.bufferMaxRecordsPerThread = Integer.parseInt(
                 configMap.getOrDefault("buffer_max_records_per_thread", "0"));
         this.instrumentationInventory = configMap.get("instrumentation_inventory");
+        this.recordWhileFileExists = configMap.get("record_while_file_exists");
         this.destination = configMap.getOrDefault("destination", "file");
         this.emitTags = ConfigLoader.parseEmitTags(configMap.get("emit_tags"), ConfigLoader.DEFAULT_EMIT_TAGS);
         this.codeVersion = configMap.get("code_version");
@@ -119,6 +121,11 @@ public class AgentConfig {
      */
     public String getInstrumentationInventory() {
         return instrumentationInventory;
+    }
+
+    /** File that turns recording on while it exists, or {@code null} (default) to record all the time. */
+    public String getRecordWhileFileExists() {
+        return recordWhileFileExists;
     }
 
     public String getDestination() {

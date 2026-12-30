@@ -86,6 +86,7 @@ class CompanyServerTest {
         UUID inner = UUID.randomUUID();
         String large = "ľ".repeat(12_000_000);
         record(run, false, start(outer, null, 1, "x"));
+        record(run, false, RecordWriter.codeSource(outer, "file:/shop/rating-core/target/classes/"));
         record(run, false, start(inner, outer, 2, large));
         record(run, false, RecordWriter.frames(new MethodEndRecord(null, "main", NOW + 9, 1, inner), new ReturnRecord(Codec.encode("two\nlines"))));
         record(run, true);
@@ -97,6 +98,8 @@ class CompanyServerTest {
         for (JsonNode call : rows(run, "calls")) calls.put(call.get("call_id").asText(), call);
         assertEquals("UNFINISHED", calls.get(outer.toString()).get("return_type").asText());
         assertTrue(calls.get(outer.toString()).get("parent_call_id").isNull());
+        assertEquals("file:/shop/rating-core/target/classes/", calls.get(outer.toString()).get("code_source").asText());
+        assertEquals("", calls.get(inner.toString()).get("code_source").asText());
         assertEquals("VALUE", calls.get(inner.toString()).get("return_type").asText());
         assertEquals(outer.toString(), calls.get(inner.toString()).get("parent_call_id").asText());
         assertEquals(NOW + 2, calls.get(inner.toString()).get("ts_in").asLong());

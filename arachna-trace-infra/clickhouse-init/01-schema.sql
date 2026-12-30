@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS arachna_trace.calls
     -- SQ tag (emit_tags excludes "SQ"); in that mode, ordering falls back
     -- to ts_in (with the original ms-resolution ambiguity).
     seq            UInt64 DEFAULT 0,
+    -- Where the class was loaded from. Empty without the CS tag.
+    code_source    LowCardinality(String),
     -- Retention escape: rows with retain=true survive the TTL DELETE.
     -- The review server sets it when a review is shared.
     retain         Bool DEFAULT false,

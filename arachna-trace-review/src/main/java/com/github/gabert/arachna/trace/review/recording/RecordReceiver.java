@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -56,10 +57,25 @@ public final class RecordReceiver implements AutoCloseable {
                 "http_token", token);
     }
 
+    /**
+     * Everything that has arrived is stored when this returns.
+     *
+     * @param millis how long to wait for more records of a program that does not stop sending them
+     */
+    public void drain(long millis) throws IOException, InterruptedException {
+        waitUntilQuiet(System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis));
+        try {
+            storing.submit(() -> {}).get();
+        } catch (ExecutionException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        failIfNotStored();
+    }
+
     /** Call it when the recorded programs have ended. Fails if a record could not be stored. */
     @Override
     public void close() throws IOException, InterruptedException {
-        waitUntilQuiet();
+        waitUntilQuiet(Long.MAX_VALUE);
         threads.shutdown();
         if (!threads.awaitTermination(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS) && failure == null) {
             failure = new IOException("the last records did not arrive completely");
@@ -70,6 +86,10 @@ public final class RecordReceiver implements AutoCloseable {
         // Takes as long as it needs; after a failure nothing more is stored.
         storing.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
         waiting.close();
+        failIfNotStored();
+    }
+
+    private void failIfNotStored() throws IOException {
         if (failure != null) throw new IOException("The recording could not be stored: " + failure.getMessage(), failure);
     }
 
@@ -112,10 +132,10 @@ public final class RecordReceiver implements AutoCloseable {
     }
 
     /** The command can end a moment before the last records of its programs arrive. */
-    private void waitUntilQuiet() throws InterruptedException {
+    private void waitUntilQuiet(long giveUp) throws InterruptedException {
         long start = System.nanoTime();
         long quiet = TimeUnit.MILLISECONDS.toNanos(QUIET_MILLIS);
-        while (System.nanoTime() - Math.max(start, lastBatch) < quiet) Thread.sleep(20);
+        while (System.nanoTime() - Math.max(start, lastBatch) < quiet && System.nanoTime() < giveUp) Thread.sleep(20);
     }
 
     private interface Step {

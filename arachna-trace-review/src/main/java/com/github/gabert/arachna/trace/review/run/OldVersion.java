@@ -18,8 +18,13 @@ import java.util.zip.ZipInputStream;
  */
 public final class OldVersion {
 
-    /** @param commit full hash; @param name what the user would call it, e.g. a branch */
-    public record Base(String commit, String name) {}
+    /** @param commit full hash, null for code that was not committed; @param name what the user would call it, e.g. a branch */
+    public record Base(String commit, String name) {
+
+        public String description() {
+            return commit == null || commit.startsWith(name) ? name : name + " (" + commit.substring(0, 7) + ")";
+        }
+    }
 
     private static final List<String> MAIN_BRANCHES = List.of("origin/HEAD", "origin/main", "origin/master", "main", "master");
 

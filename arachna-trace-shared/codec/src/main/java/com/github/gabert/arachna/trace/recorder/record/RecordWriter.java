@@ -145,4 +145,8 @@ public final class RecordWriter {
         return new SequenceRecord(callId, seq).toFrame();
     }
 
+    public static byte[] codeSource(UUID callId, String location) {
+        return new CodeSourceRecord(callId, location).toFrame();
+    }
+
 }

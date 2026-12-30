@@ -3,6 +3,7 @@ package com.github.gabert.arachna.trace.agent;
 import com.github.gabert.arachna.trace.agent.advice.ArachnaTraceAdvice;
 import com.github.gabert.arachna.trace.agent.bootstrap.PropagatingRunnable;
 import com.github.gabert.arachna.trace.agent.bootstrap.RequestContext;
+import com.github.gabert.arachna.trace.agent.recording.RecordingSwitch;
 import com.github.gabert.arachna.trace.agent.recording.RequestRecorder;
 import com.github.gabert.arachna.trace.spi.session.SessionIdResolver;
 import com.github.gabert.arachna.trace.agent.spi.SpiBootstrap;
@@ -11,9 +12,12 @@ import com.github.gabert.arachna.trace.renderer.RecordRenderer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -145,6 +149,26 @@ class ArachnaTraceAdviceRecordingTest {
                 "SQ must be emitted in structural-only mode when in emit_tags");
         String ci = findTag(entry, "CI");
         assertTrue(findTag(entry, "SQ").startsWith(ci + "|"));
+    }
+
+    @Test
+    void codeSourceIsTheRealLocationOfTheClassAndOffByDefault() throws Exception {
+        Method own = ArachnaTraceAdviceRecordingTest.class.getDeclaredMethod("codeSourceIsTheRealLocationOfTheClassAndOffByDefault");
+        recorder.recordEntry(own, this, new Object[]{});
+        assertFalse(hasTag(renderNext(), "CS"));
+
+        for (String values : List.of("true", "false")) {
+            configureAdvice("serialize_values=" + values + "&emit_tags=CI,CS");
+            recorder.recordEntry(own, this, new Object[]{});
+            List<String> entry = renderNext();
+            String location = getClass().getProtectionDomain().getCodeSource().getLocation().toString();
+            assertTrue(location.endsWith("/target/test-classes/"), location);
+            assertEquals(findTag(entry, "CI") + "|" + location, findTag(entry, "CS"));
+
+            // The JDK does not say where its own classes come from.
+            recorder.recordEntry(ArrayList.class.getMethod("size"), new ArrayList<>(), new Object[]{});
+            assertFalse(hasTag(renderNext(), "CS"));
+        }
     }
 
     @Test
@@ -689,6 +713,58 @@ class ArachnaTraceAdviceRecordingTest {
                 "depth must drain to zero after the successful pair");
         assertTrue((RequestContext.callStackSize() == 0),
                 "stack must drain to empty after the successful pair");
+    }
+
+    // ==================== RECORDING A CHOSEN PART ====================
+
+    @Test
+    void nothingIsRecordedWhileRecordingIsOff() {
+        recorder.setRecording(false);
+        assertFalse(recorder.recordEntry(voidMethod, new ArrayList<>(), new Object[]{}));
+        assertBufferEmpty();
+
+        recorder.setRecording(true);
+        assertTrue(recorder.recordEntry(voidMethod, new ArrayList<>(), new Object[]{}));
+        assertFalse(hasTag(renderNext(), "PI"), "the first call after the start has no parent");
+    }
+
+    @Test
+    void aRunningRequestIsRecordedToItsEnd() {
+        recorder.recordEntry(voidMethod, new ArrayList<>(), new Object[]{});
+        recorder.setRecording(false);
+        String outer = findTag(renderNext(), "CI");
+
+        assertTrue(recorder.recordEntry(intMethod, new ArrayList<>(), new Object[]{}));
+        assertEquals(outer, findTag(renderNext(), "PI"));
+        recorder.recordExit(intMethod, 0, null, new Object[]{});
+        recorder.recordExit(voidMethod, null, null, new Object[]{});
+        renderNext();
+        assertEquals(outer, findTag(renderNext(), "CI"));
+
+        assertFalse(recorder.recordEntry(voidMethod, new ArrayList<>(), new Object[]{}));
+        assertBufferEmpty();
+    }
+
+    @Test
+    void aFileTurnsRecordingOnAndOff(@TempDir Path folder) throws Exception {
+        Path file = folder.resolve("recording");
+        RecordingSwitch.follow(file.toFile(), recorder);
+        assertFalse(recordsACall());
+        Files.createFile(file);
+        waitUntilRecording(true);
+        Files.delete(file);
+        waitUntilRecording(false);
+    }
+
+    private void waitUntilRecording(boolean wanted) throws InterruptedException {
+        for (int i = 0; i < 100 && recordsACall() != wanted; i++) Thread.sleep(50);
+        assertEquals(wanted, recordsACall());
+    }
+
+    private boolean recordsACall() {
+        if (!recorder.recordEntry(voidMethod, new ArrayList<>(), new Object[]{})) return false;
+        recorder.recordExit(voidMethod, null, null, new Object[]{});
+        return true;
     }
 
     // ==================== HELPERS ====================

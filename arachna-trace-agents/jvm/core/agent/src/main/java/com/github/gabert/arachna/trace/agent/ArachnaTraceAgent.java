@@ -5,6 +5,7 @@ import com.github.gabert.arachna.trace.agent.advice.ArachnaTraceAdviceNoAx;
 import com.github.gabert.arachna.trace.agent.advice.ArachnaTraceAdviceStructural;
 import com.github.gabert.arachna.trace.agent.advice.ExecutorAdvice;
 import com.github.gabert.arachna.trace.agent.advice.ForkJoinAdvice;
+import com.github.gabert.arachna.trace.agent.recording.RecordingSwitch;
 import com.github.gabert.arachna.trace.agent.recording.RequestRecorder;
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
@@ -62,7 +63,11 @@ public class ArachnaTraceAgent {
 
         RecorderManager manager = RecorderManager.create(agentConfig);
         if (manager != null) {
-            ArachnaTraceAdvice.setup(new RequestRecorder(manager.getBuffer(), agentConfig));
+            RequestRecorder recorder = new RequestRecorder(manager.getBuffer(), agentConfig);
+            if (agentConfig.getRecordWhileFileExists() != null) {
+                RecordingSwitch.follow(new File(agentConfig.getRecordWhileFileExists()), recorder);
+            }
+            ArachnaTraceAdvice.setup(recorder);
         }
 
         Advice advice = selectAdvice(agentConfig);

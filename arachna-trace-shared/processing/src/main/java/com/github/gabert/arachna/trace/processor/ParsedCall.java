@@ -13,6 +13,8 @@ import java.util.UUID;
  * (when {@code expand_this=true}). Likewise {@code argsExitJson} and
  * {@code returnJson} are null when the corresponding records are absent.</p>
  *
+ * <p>{@code codeSource} is where the class was loaded from, or null.</p>
+ *
  * <p>{@code callId} identifies the call uniquely within a JVM run;
  * {@code parentCallId} is the call that contains this one (lexically for
  * sync calls, by submitter for async-propagated calls), and is null at the
@@ -35,7 +37,8 @@ public record ParsedCall(
         String argsJson,
         String argsExitJson,
         String returnJson,
-        long seq
+        long seq,
+        String codeSource
 ) {
 
     /** The {@code returnType} of a call whose end was not recorded. */

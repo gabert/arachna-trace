@@ -2,6 +2,7 @@ package com.github.gabert.arachna.trace.processor;
 
 import com.github.gabert.arachna.trace.recorder.record.ArgumentsExitRecord;
 import com.github.gabert.arachna.trace.recorder.record.ArgumentsRecord;
+import com.github.gabert.arachna.trace.recorder.record.CodeSourceRecord;
 import com.github.gabert.arachna.trace.recorder.record.ExceptionRecord;
 import com.github.gabert.arachna.trace.recorder.record.MethodEndRecord;
 import com.github.gabert.arachna.trace.recorder.record.MethodStartRecord;
@@ -41,7 +42,7 @@ import java.util.UUID;
  * <p>Record frames for one logical event are contiguous in the byte stream
  * (the agent enqueues each entry/exit as one concatenated blob):
  * <pre>
- *   entry -> METHOD_START, [SEQUENCE], [THIS_INSTANCE|THIS_INSTANCE_REF], [ARGUMENTS]
+ *   entry -> METHOD_START, [SEQUENCE], [CODE_SOURCE], [THIS_INSTANCE|THIS_INSTANCE_REF], [ARGUMENTS]
  *   exit  -> METHOD_END, RETURN|EXCEPTION, [ARGUMENTS_EXIT]
  * </pre>
  * So the parser keeps an "entry context" (the last MS's builder, receiving
@@ -74,6 +75,9 @@ public final class RecordParser {
                 onMethodEnd(me, completed);
             } else if (record instanceof SequenceRecord sq) {
                 onSequence(sq);
+            } else if (record instanceof CodeSourceRecord source) {
+                Builder b = source.callId() == null ? null : openCalls.get(source.callId());
+                if (b != null) b.codeSource = source.location();
             } else if (record instanceof ThisInstanceRecord ti) {
                 if (currentEntry != null) {
                     currentEntry.thisJson = enrich(PayloadDecoder.toJson(ti.cbor()));
@@ -200,6 +204,7 @@ public final class RecordParser {
         String argsExitJson;
         String returnJson;
         long seq;
+        String codeSource;
 
         ParsedCall build() {
             return new ParsedCall(
@@ -207,7 +212,7 @@ public final class RecordParser {
                     sessionId, requestId, threadName,
                     tsIn, tsOut, signature, callerLine,
                     returnType, thisIdRef, thisJson,
-                    argsJson, argsExitJson, returnJson, seq);
+                    argsJson, argsExitJson, returnJson, seq, codeSource);
         }
     }
 }

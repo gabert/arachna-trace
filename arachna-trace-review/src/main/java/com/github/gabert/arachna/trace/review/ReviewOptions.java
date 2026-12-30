@@ -1,6 +1,7 @@
 package com.github.gabert.arachna.trace.review;
 
 import com.github.gabert.arachna.trace.review.run.ReviewException;
+import com.github.gabert.arachna.trace.review.source.SourceTree;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /** Command line options; {@code arachna-review.properties} in the project supplies defaults. */
 final class ReviewOptions {
@@ -25,10 +27,19 @@ final class ReviewOptions {
     static final String HELP = """
             Shows what a code change does when the program runs.
 
+            Manage everything from one screen: start the application, log parts of its work, compare them:
+              java -jar arachna-review.jar
+
+            The same with single commands. Record the application before you change the code,
+            and again afterwards, in the same folder:
+              java -jar arachna-review.jar before --app "mvn spring-boot:run"
+              ... change the code ...
+              java -jar arachna-review.jar after
+
+            When the change is already there, the tool can run both versions one after the other.
             With a test, everything runs by itself:
               java -jar arachna-review.jar --scenario "mvn test -Dtest=RenewalTest"
-
-            By clicking through the application yourself, once in the old and once in the new version:
+            Or click through the application yourself, first in the old and then in the new version:
               java -jar arachna-review.jar --app "mvn spring-boot:run"
 
             Earlier reviews:
@@ -99,6 +110,11 @@ final class ReviewOptions {
         return Boolean.parseBoolean(get(name));
     }
 
+    /** Named on the command line, not only in the properties file. */
+    boolean isGiven(String name) {
+        return given.containsKey(name);
+    }
+
     String get(String name) {
         return given.getOrDefault(name, defaults.getProperty(name));
     }
@@ -106,6 +122,19 @@ final class ReviewOptions {
     List<String> list(String name) {
         String value = get(name);
         return value == null ? List.of() : Arrays.stream(value.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+    }
+
+    /** The packages to record, for code that may have come from two versions. */
+    Set<String> packages(SourceTree source, Set<String> more) {
+        Set<String> packages = new TreeSet<>(list("packages"));
+        if (packages.isEmpty()) {
+            packages.addAll(source.mainPackages());
+            packages.addAll(more);
+        }
+        if (packages.isEmpty()) {
+            throw new ReviewException("I could not find the packages of this project. Name them with --packages com.example");
+        }
+        return packages;
     }
 
     /** Lines such as {@code agent.jpa_proxy_resolver=hibernate} in the properties file. */

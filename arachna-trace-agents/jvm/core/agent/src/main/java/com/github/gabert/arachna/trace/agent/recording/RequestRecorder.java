@@ -7,6 +7,7 @@ import com.github.gabert.arachna.trace.codec.envelope.ObjectIdRegistry;
 import com.github.gabert.arachna.trace.recorder.buffer.RecordBuffer;
 import com.github.gabert.arachna.trace.recorder.record.ArgumentsExitRecord;
 import com.github.gabert.arachna.trace.recorder.record.ArgumentsRecord;
+import com.github.gabert.arachna.trace.recorder.record.CodeSourceRecord;
 import com.github.gabert.arachna.trace.recorder.record.ExceptionRecord;
 import com.github.gabert.arachna.trace.recorder.record.MethodEndRecord;
 import com.github.gabert.arachna.trace.recorder.record.MethodStartRecord;
@@ -73,6 +74,7 @@ public class RequestRecorder {
     private final boolean emitAx;
     private final boolean emitSq;
     private final boolean emitCl;
+    private final boolean emitCs;
 
     /**
      * Per-agent-run sequence counter. Incremented on each successful method
@@ -83,6 +85,8 @@ public class RequestRecorder {
      * ties on {@code ts_in} are disambiguated by this).
      */
     private final AtomicLong seqCounter = new AtomicLong(0);
+
+    private volatile boolean recording = true;
 
     public RequestRecorder(RecordBuffer recordBuffer, AgentConfig config) {
         this.recordBuffer = recordBuffer;
@@ -102,10 +106,19 @@ public class RequestRecorder {
         // CL requires a stack walk per entry — skip it entirely when the tag
         // is filtered out.
         this.emitCl = config.shouldEmit("CL");
+        this.emitCs = config.shouldEmit("CS");
         // Single decision point — the resolver itself short-circuits to
         // positional integer keys without touching its cache when this
         // flag is false. The recorder doesn't branch per-call.
         ParameterNamesResolver.setEnabled(config.isParameterNames());
+    }
+
+    /**
+     * While off, no new request is recorded. Calls inside a recorded request
+     * still are, because a tree with missing calls would be misleading.
+     */
+    public void setRecording(boolean recording) {
+        this.recording = recording;
     }
 
     public RecordBuffer getRecordBuffer() {
@@ -131,6 +144,7 @@ public class RequestRecorder {
         if (recordBuffer == null) return false;
 
         RequestContext.State ctx = RequestContext.state();
+        if (!recording && ctx.peekParentCallId() == null) return false;
         // Reentrancy guard: value serialization below can invoke instrumented
         // application code (e.g. Jackson calling a traced enum's values()).
         // Such nested calls must not be recorded — without this guard they
@@ -179,14 +193,17 @@ public class RequestRecorder {
             SequenceRecord sequenceRecord = emitSq
                     ? new SequenceRecord(callId, seqCounter.getAndIncrement())
                     : null;
+            byte[] location = emitCs ? CodeSources.of(declaringType) : null;
+            RawFrame codeSourceRecord = location == null ? null
+                    : new RawFrame(CodeSourceRecord.TYPE, CodeSourceRecord.payloadFrom(callId, location));
 
             if (serializeValues) {
                 Object selfForCapture = emitTi ? self : null;
                 Object[] argsForCapture = emitAr ? allArguments : null;
-                record = buildSerializedEntry(meta, startRecord, sequenceRecord,
+                record = buildSerializedEntry(meta, startRecord, sequenceRecord, codeSourceRecord,
                         selfForCapture, argsForCapture);
             } else {
-                record = RecordWriter.frames(startRecord, sequenceRecord);
+                record = RecordWriter.frames(startRecord, sequenceRecord, codeSourceRecord);
             }
         } catch (Throwable t) {
             // Roll back depth so the next root entry on this thread still
@@ -286,7 +303,7 @@ public class RequestRecorder {
     // --- Private: entry record building ---
 
     private byte[] buildSerializedEntry(MethodMeta meta, RawFrame startRecord,
-                                         SequenceRecord sequenceRecord,
+                                         SequenceRecord sequenceRecord, RawFrame codeSourceRecord,
                                          Object self, Object[] allArguments) throws IOException {
         TraceRecord thisRecord = null;
         if (self != null) {
@@ -302,7 +319,7 @@ public class RequestRecorder {
             argsRecord = new ArgumentsRecord(valueEncoder.encode(namedArgs(meta.paramKeys(), allArguments)));
         }
 
-        return RecordWriter.frames(startRecord, sequenceRecord, thisRecord, argsRecord);
+        return RecordWriter.frames(startRecord, sequenceRecord, codeSourceRecord, thisRecord, argsRecord);
     }
 
     /**

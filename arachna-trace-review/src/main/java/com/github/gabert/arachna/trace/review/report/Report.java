@@ -10,11 +10,11 @@ import com.github.gabert.arachna.trace.review.compare.Comparison;
 import com.github.gabert.arachna.trace.review.compare.Row;
 import com.github.gabert.arachna.trace.review.compare.Row.Change;
 import com.github.gabert.arachna.trace.review.recording.Call;
-import com.github.gabert.arachna.trace.review.run.OldVersion;
-import com.github.gabert.arachna.trace.review.run.ReviewedCode;
+import com.github.gabert.arachna.trace.review.run.CodeVersion;
 import com.github.gabert.arachna.trace.review.run.Scenario;
 import com.github.gabert.arachna.trace.review.source.MethodMatches;
 import com.github.gabert.arachna.trace.review.source.MethodSource;
+import com.github.gabert.arachna.trace.review.source.Modules;
 import com.github.gabert.arachna.trace.review.source.SourceTree;
 
 import java.io.IOException;
@@ -22,9 +22,11 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,15 +36,26 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Turns a comparison into one self-contained HTML page. */
 public final class Report {
 
+    private static final DateTimeFormatter REQUEST_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
     private static final ObjectMapper JSON = new ObjectMapper();
     /** A browser cannot open a page with all values of very many calls. */
     private static final int MANY_ROWS = 5_000;
     private static final int MAX_VALUES_OF_MANY_ROWS = 20;
+    /** Of more changes outside of the recorded calls only the names are listed. */
+    private static final int MAX_CODE_OUTSIDE = 500;
 
+    /**
+     * @param request number of the first request that started after the checkpoint
+     * @param time    in milliseconds since 1970
+     */
+    private record Mark(int request, long time, String name) {}
+
+    /** The command that was run. Kept with the facts of the review, not shown on the page. */
     public String scenario;
     public boolean byHand;
     public Scenario.Run before;
@@ -55,41 +68,80 @@ public final class Report {
     /** Changed modules that the command neither built nor used. */
     public Set<String> changedModulesNotBuilt = Set.of();
     public Comparison comparison;
+    public final Choices choices = new Choices();
+    private final List<Mark> checkpointsBefore = new ArrayList<>();
+    private final List<Mark> checkpointsNow = new ArrayList<>();
     public MethodMatches matches;
     /** Folders of all modules of the project, so that each keeps its color from review to review. */
     public Set<String> projectModules = Set.of();
-    /** Folder of the module a class belongs to, or null. */
+    /** Folder of the module with the source of a class, or null. Used for calls whose location does not tell the module. */
     public UnaryOperator<String> moduleOf;
+    public Modules modules;
 
     private final String title;
-    private final String subtitle;
+    private final String time = CodeVersion.now();
+    /** False when the title only repeats what is compared. */
+    private final boolean ownTitle;
+    private final CodeVersion versionBefore;
+    private final CodeVersion versionNow;
+    /** Names the user gave to the two runs. */
+    private final List<String> runNames = new ArrayList<>();
 
-    private Report(String title, String subtitle) {
-        this.title = title;
-        this.subtitle = subtitle;
+    private Report(String title, CodeVersion versionBefore, CodeVersion versionNow) {
+        this.ownTitle = title != null;
+        this.title = ownTitle ? title : "Changes on " + versionNow.description() + " compared with " + versionBefore.description();
+        this.versionBefore = versionBefore;
+        this.versionNow = versionNow;
     }
 
-    public static Report about(String title, ReviewedCode code, OldVersion.Base base) {
-        String compared = code.description() + " compared with " + base.name() + " (" + base.commit().substring(0, 7) + ")";
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        return title == null ? new Report("Changes on " + compared, time) : new Report(title, compared + ", " + time);
+    public static Report about(String title, CodeVersion before, CodeVersion now) {
+        return new Report(title, before, now);
+    }
+
+    /** Shows the names and checkpoints that were given while the runs were recorded. */
+    public void use(SavedRun ofBefore, SavedRun ofNow) {
+        Stream.of(ofBefore, ofNow).map(SavedRun::nameByUser).filter(name -> !name.isEmpty()).forEach(runNames::add);
+        use(ofBefore, comparison.requestsBefore, true, checkpointsBefore);
+        use(ofNow, comparison.requestsNow, false, checkpointsNow);
+    }
+
+    private void use(SavedRun run, List<Call> requests, boolean ofOldRun, List<Mark> marks) {
+        Map<List<Long>, String> names = new HashMap<>();
+        run.requests().forEach(request -> names.put(List.of(request.startedAt(), request.sequence()), request.name()));
+        for (int i = 0; i < requests.size(); i++) {
+            String name = names.get(List.of(requests.get(i).startedAt, requests.get(i).sequence));
+            if (name != null) choices.name(ofOldRun, i, name);
+        }
+        for (SavedRun.Checkpoint checkpoint : run.checkpoints()) {
+            int next = 0;
+            while (next < requests.size() && requests.get(next).startedAt < checkpoint.time()) next++;
+            marks.add(new Mark(next + 1, checkpoint.time(), checkpoint.name()));
+        }
     }
 
     public Path write(Path folder) throws IOException {
-        String data = JSON.writeValueAsString(data()).replace("</", "<\\/").replace("<!--", "<\\!--");
-        String page;
-        try (InputStream template = Report.class.getResourceAsStream("/review/page.html")) {
-            page = new String(template.readAllBytes(), StandardCharsets.UTF_8);
-        }
         Path file = folder.resolve(ReviewStore.PAGE);
-        Files.writeString(file, page.replace("/*DATA*/null", data));
-        Files.writeString(folder.resolve(ReviewStore.TITLE), title + ", " + subtitle);
+        Files.writeString(file, page(false));
+        Files.writeString(folder.resolve(ReviewStore.TITLE), title + (ownTitle ? ", " + versionNow.description() + " compared with " + versionBefore.description() : "") + ", " + time);
         return file;
     }
 
-    private ObjectNode data() {
+    /** @param live true while the review tool runs: then requests can be named and paired on the page */
+    String page(boolean live) throws IOException {
+        String data = JSON.writeValueAsString(data().put("live", live)).replace("</", "<\\/").replace("<!--", "<\\!--");
+        try (InputStream template = Report.class.getResourceAsStream("/review/page.html")) {
+            return new String(template.readAllBytes(), StandardCharsets.UTF_8).replace("/*DATA*/null", data);
+        }
+    }
+
+    private ObjectNode data() throws IOException {
         ObjectNode data = JSON.createObjectNode();
-        data.put("title", title).put("subtitle", subtitle).put("scenario", scenario).put("byHand", byHand);
+        data.put("title", title).put("time", time).put("byHand", byHand);
+        if (ownTitle && runNames.isEmpty()) data.put("heading", title);
+        ObjectNode versions = data.putObject("versions");
+        versions.set("b", version(versionBefore));
+        versions.set("a", version(versionNow));
+        runNames.forEach(data.putArray("runNames")::add);
         data.put("exitBefore", before.exitCode()).put("exitNow", now.exitCode());
         data.put("lost", before.failedCaptures() + now.failedCaptures() + damaged);
         addChangedMethods(data);
@@ -101,6 +153,7 @@ public final class Report {
         ArrayNode notBuilt = data.putArray("notBuilt");
         changedModulesNotBuilt.forEach(folder -> notBuilt.add(folderName(folder)));
         Set<String> used = addRows(data);
+        choices.addTo(data);
         ObjectNode code = data.putObject("code");
         comparison.sources.forEach((key, source) -> {
             if (used.contains(key)) code.set(key, code(source));
@@ -108,30 +161,48 @@ public final class Report {
         return data;
     }
 
-    private void addChangedMethods(ObjectNode data) {
-        Map<String, Integer> modules = new TreeMap<>();
+    private static ObjectNode version(CodeVersion version) {
+        return JSON.createObjectNode().put("name", version.name()).put("commit", version.commit()).put("time", version.time());
+    }
+
+    private void addChangedMethods(ObjectNode data) throws IOException {
+        Map<String, Integer> changesIn = new TreeMap<>();
+        Map<String, String> moduleOfClass = new HashMap<>();
+        for (Row row : comparison.rows) moduleOfClass.putIfAbsent(row.either().className, moduleName(row.either()));
         Set<String> recorded = new HashSet<>();
         comparison.sources.forEach((key, source) -> {
             if (source.before() != null) recorded.add(source.before().key());
             if (source.now() != null) recorded.add(source.now().key());
         });
-        ArrayNode ran = data.putArray("changedRan");
-        ArrayNode notRan = data.putArray("changedNotRan");
-        ArrayNode notRecordable = data.putArray("changedNotRecordable");
+        ArrayNode outside = data.putArray("outsideFlow");
         for (String key : changed) {
             if (!matches.newKey(key).equals(key)) continue; // listed under its new name
-            modules.merge(moduleName(SourceTree.classOf(key)), 1, Integer::sum);
-            String name = displayName(key);
-            if (recorded.contains(key)) ran.add(name);
-            else if (key.contains(".<init>(")) notRecordable.add(name.replace(".<init>", "") + " constructor");
-            else if (key.endsWith(".<fields>")) notRecordable.add("fields of " + name.replace(".<fields>", ""));
-            else notRan.add(name);
+            String className = SourceTree.classOf(key);
+            String module = moduleOfClass.containsKey(className) ? moduleOfClass.get(className) : moduleName(className);
+            if (recorded.contains(key)) changesIn.merge(module, 1, Integer::sum);
+            else outside.add(outsideFlow(key, module, outside.size() < MAX_CODE_OUTSIDE));
         }
         ArrayNode changedModules = data.putArray("modules");
-        modules.forEach((module, count) -> changedModules.addArray().add(module).add(count));
+        changesIn.forEach((module, count) -> changedModules.addArray().add(module).add(count));
+    }
+
+    /** A change without a recorded call. unknown: constructors and fields are never recorded, so it may have run. */
+    private ObjectNode outsideFlow(String key, String module, boolean withCode) throws IOException {
+        ObjectNode node = withCode ? code(comparison.sourceOutside(key)) : JSON.createObjectNode();
+        boolean constructor = key.contains(".<init>(");
+        boolean fields = key.endsWith(".<fields>");
+        String name = displayName(key);
+        if (constructor) name = name.replace(".<init>", "") + " constructor";
+        if (fields) name = name.replace(".<fields>", "") + " fields";
+        return node.put("name", name).put("mod", module).put("unknown", constructor || fields);
     }
 
     /** Name of the module's folder; empty for a project without modules. */
+    private String moduleName(Call call) {
+        String folder = modules.folderOf(call.codeSource);
+        return folder == null ? moduleName(call.className) : folderName(folder);
+    }
+
     private String moduleName(String className) {
         String folder = moduleOf.apply(className);
         return folder == null || folder.isEmpty() ? "" : folderName(folder);
@@ -176,7 +247,10 @@ public final class Report {
             if (row.unexplained && classStateChanged(row.either().className)) node.put("state", true);
             target.add(node);
         }
-        addRequests(data, rows, newIndex, equalInRoot);
+        addRequests(data, newIndex, equalInRoot);
+        ObjectNode checkpoints = data.putObject("checkpoints");
+        addCheckpoints(checkpoints.putArray("b"), checkpointsBefore, true, newIndex);
+        addCheckpoints(checkpoints.putArray("a"), checkpointsNow, false, newIndex);
         data.put("equalCallsLeftOut", !all);
         return used;
     }
@@ -186,23 +260,61 @@ public final class Report {
                 || changed.stream().anyMatch(key -> key.startsWith(className + ".<init>("));
     }
 
-    private static void addRequests(ObjectNode data, List<Row> rows, int[] newIndex, int[] equalInRoot) {
+    private void addRequests(ObjectNode data, int[] newIndex, int[] equalInRoot) {
         ArrayNode requests = data.putArray("requests");
-        ObjectNode request = null;
-        for (int i = 0; i < rows.size(); i++) {
-            if (rows.get(i).parent < 0) {
-                if (request != null) request.put("to", newIndex[i]);
-                request = requests.addObject().put("from", newIndex[i]).put("equal", equalInRoot[i]);
+        ObjectNode last = null;
+        for (Comparison.Request request : comparison.requests) {
+            int from = newIndex[request.firstRow()];
+            if (last != null) last.put("to", from);
+            last = requests.addObject().put("from", from).put("equal", equalInRoot[request.firstRow()]);
+            if (request.before() >= 0) last.set("b", entry(request.before(), comparison.requestsBefore));
+            if (request.now() >= 0) last.set("a", entry(request.now(), comparison.requestsNow));
+        }
+        if (last != null) last.put("to", data.get("rows").size());
+    }
+
+    /** n: number of the request that follows, row: the call that follows, when the checkpoint was set while a request ran. */
+    private void addCheckpoints(ArrayNode target, List<Mark> marks, boolean ofOldRun, int[] newIndex) {
+        for (Mark mark : marks) {
+            ObjectNode node = target.addObject().put("n", mark.request()).put("name", mark.name());
+            int row = rowAfter(mark, ofOldRun, newIndex);
+            if (row >= 0) node.put("row", row);
+        }
+    }
+
+    /** The first listed call after the checkpoint, in a request that started before it; -1 when there is none. */
+    private int rowAfter(Mark mark, boolean ofOldRun, int[] newIndex) {
+        List<Comparison.Request> requests = comparison.requests;
+        for (int i = 0; i < requests.size(); i++) {
+            int position = ofOldRun ? requests.get(i).before() : requests.get(i).now();
+            if (position < 0 || position + 1 >= mark.request()) continue;
+            int end = i + 1 < requests.size() ? requests.get(i + 1).firstRow() : newIndex.length;
+            for (int index = requests.get(i).firstRow(); index < end; index++) {
+                Row row = comparison.rows.get(index);
+                Call call = ofOldRun ? row.before : row.now;
+                if (call != null && call.startedAt >= mark.time() && newIndex[index] >= 0) return newIndex[index];
             }
         }
-        if (request != null) request.put("to", data.get("rows").size());
+        return -1;
+    }
+
+    /** n: number of the request in its run, and the call with which it entered the program. */
+    private static ObjectNode entry(int position, List<Call> requests) {
+        Call call = requests.get(position);
+        return JSON.createObjectNode().put("n", position + 1).put("cls", simpleName(call.className))
+                .put("name", call.method).put("arg", call.argumentSummary()).put("seq", call.sequence)
+                .put("time", call.startedAt == 0 ? "" : REQUEST_TIME.format(Instant.ofEpochMilli(call.startedAt)));
+    }
+
+    private static String simpleName(String className) {
+        return className.substring(className.lastIndexOf('.') + 1);
     }
 
     private ObjectNode row(Row row, int parent, int limit) {
         Call call = row.either();
         ObjectNode node = JSON.createObjectNode();
-        node.put("p", parent).put("key", row.key).put("mod", moduleName(call.className)).put("pub", call.isPublic);
-        node.put("cls", call.className.substring(call.className.lastIndexOf('.') + 1)).put("name", call.method);
+        node.put("p", parent).put("key", row.key).put("mod", moduleName(call)).put("pub", call.isPublic);
+        node.put("cls", simpleName(call.className)).put("name", call.method);
         if (row.before != null) node.set("b", side(row.before));
         if (row.now != null) node.set("a", side(row.now));
         if (row.differsInside) node.put("tree", true);
@@ -212,8 +324,8 @@ public final class Report {
         if (row.codeChanged) node.put("cc", true);
         if (row.onlyNamesChanged) node.put("names", true);
         if (row.isMatched()) {
-            node.putObject("was").put("name", row.before.method).put("mod", moduleName(row.before.className))
-                    .put("cls", row.before.className.substring(row.before.className.lastIndexOf('.') + 1))
+            node.putObject("was").put("name", row.before.method).put("mod", moduleName(row.before))
+                    .put("cls", simpleName(row.before.className))
                     .put("maybe", row.probablyMatched);
         }
         if (row.methodAdded) node.put("added", true);
@@ -222,6 +334,7 @@ public final class Report {
         if (row.mayStart) node.put("may", true);
         if (row.unexplained) node.put("unk", true);
         if (row.moved) node.put("moved", true);
+        if (row.differentStart) node.put("otherStart", true);
         if (row.hasMissingValues) node.put("missing", true);
         if (row.caughtError != null) node.put("caught", Changes.cut(row.caughtError));
         addChanges(node, "in", row.received, limit);
@@ -229,10 +342,10 @@ public final class Report {
         return node;
     }
 
-    /** arg: tells calls apart, line: where it was called, ret: short result. */
+    /** arg: tells calls apart, line: where it was called, seq: identifies it, ret: short result. */
     private static ObjectNode side(Call call) {
         ObjectNode side = JSON.createObjectNode();
-        side.put("arg", call.argumentSummary()).put("line", call.callerLine);
+        side.put("arg", call.argumentSummary()).put("line", call.callerLine).put("seq", call.sequence);
         String result = switch (call.outcome()) {
             case VOID -> "";
             case UNFINISHED -> "did not finish";

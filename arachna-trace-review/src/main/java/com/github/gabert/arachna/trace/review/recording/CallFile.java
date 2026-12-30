@@ -50,6 +50,7 @@ final class CallFile implements AutoCloseable {
         line("CI", call.callId());
         line("PI", call.parentCallId());
         line("SQ", call.callId() + "|" + call.seq());
+        if (call.codeSource() != null) line("CS", call.callId() + "|" + call.codeSource());
         line("TI", call.thisIdRef() != null ? call.thisIdRef() : call.thisJson());
         line("AR", call.argsJson());
         line("AX", call.argsExitJson());

@@ -24,7 +24,8 @@ public sealed interface TraceRecord extends FrameSource
                 ExceptionRecord,
                 ThisInstanceRecord,
                 ThisInstanceRefRecord,
-                SequenceRecord {
+                SequenceRecord,
+                CodeSourceRecord {
 
     /** The full on-the-wire frame: 1 byte type + 4 bytes length + payload. */
     default byte[] toFrame() {
@@ -53,6 +54,7 @@ public sealed interface TraceRecord extends FrameSource
             case RecordType.THIS_INSTANCE     -> ThisInstanceRecord.parse(payload);
             case RecordType.THIS_INSTANCE_REF -> ThisInstanceRefRecord.parse(payload);
             case RecordType.SEQUENCE          -> SequenceRecord.parse(payload);
+            case RecordType.CODE_SOURCE       -> CodeSourceRecord.parse(payload);
             default -> throw new IllegalArgumentException(
                     "Unknown record type byte: 0x" + String.format("%02X", typeByte));
         };

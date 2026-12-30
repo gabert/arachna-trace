@@ -17,6 +17,7 @@ import com.github.gabert.arachna.trace.recorder.record.ReturnRecord;
 import com.github.gabert.arachna.trace.recorder.record.TraceRecord;
 import com.github.gabert.arachna.trace.review.recording.CallTree;
 import com.github.gabert.arachna.trace.review.recording.RecordStore;
+import com.github.gabert.arachna.trace.review.recording.RecordedRun;
 import com.github.gabert.arachna.trace.review.recording.Recording;
 import com.github.gabert.arachna.trace.review.recording.ValueFile;
 import com.github.gabert.arachna.trace.review.run.ReviewException;
@@ -38,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 
 /**
@@ -76,6 +78,24 @@ public final class ServerStore implements RecordStore {
         this.records = records;
         this.password = password;
         this.folder = folder;
+    }
+
+    /** Continues with recordings that were stored earlier. */
+    public ServerStore with(List<RecordedRun> stored) {
+        for (RecordedRun one : stored) {
+            Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            headers.putAll(one.headers());
+            Run run = new Run(headers);
+            run.calls = one.calls();
+            run.values = one.values();
+            runs.put(headers.get(AgentRun.Headers.AGENT_RUN_ID), run);
+        }
+        return this;
+    }
+
+    /** What is needed to load these recordings later. */
+    public List<RecordedRun> stored() {
+        return runs.values().stream().map(run -> new RecordedRun(run.headers, run.calls, run.values)).toList();
     }
 
     /** The recorded JVMs. */
@@ -187,8 +207,8 @@ public final class ServerStore implements RecordStore {
                 JsonNode call = calls.nextValue();
                 JsonNode parent = call.path("parent_call_id");
                 tree.add(UUID.fromString(call.path("call_id").asText()), parent.isTextual() ? UUID.fromString(parent.asText()) : null,
-                        call.path("seq").asLong(), call.path("signature").asText(), call.path("caller_line").asInt(),
-                        call.path("return_type").asText());
+                        call.path("ts_in").asLong(), call.path("seq").asLong(), call.path("signature").asText(), call.path("caller_line").asInt(),
+                        call.path("return_type").asText(), call.path("code_source").asText());
                 tree.noteTime(call.path("ts_in").asLong());
                 tree.noteTime(call.path("ts_out").asLong());
             }

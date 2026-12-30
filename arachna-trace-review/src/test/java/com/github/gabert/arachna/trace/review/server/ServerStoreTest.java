@@ -14,7 +14,9 @@ import com.github.gabert.arachna.trace.recorder.record.ReturnRecord;
 import com.github.gabert.arachna.trace.recorder.record.SequenceRecord;
 import com.github.gabert.arachna.trace.review.recording.Call;
 import com.github.gabert.arachna.trace.review.recording.Recording;
+import com.github.gabert.arachna.trace.review.report.SavedRun;
 import com.github.gabert.arachna.trace.review.run.ReviewException;
+import com.github.gabert.arachna.trace.review.run.ReviewedCode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -98,6 +100,22 @@ class ServerStoreTest {
         assertThrows(ReviewException.class, () -> new ReviewClient("http://localhost:1", null).connect());
     }
 
+    @Test
+    void recordingsFromBeforeAChangeCanBeLoadedLater() throws Exception {
+        UUID call = UUID.randomUUID();
+        ServerStore first = store();
+        first.add(headers, start(call, null, 1));
+        first.add(headers, end(call, "done"));
+        first.finish();
+        new SavedRun("project", "", "2026-12-30 10:00", new ReviewedCode("main", null, "0"), "run", true, 0, 0, first.stored(), List.of(), List.of()).write(folder);
+
+        ServerStore later = store().with(SavedRun.read(folder).onServer());
+        assertEquals(first.runIds(), later.runIds());
+        try (Recording recording = later.load()) {
+            assertEquals("done", recording.roots().get(0).values().result().asText());
+        }
+    }
+
     private ReviewClient client() {
         return new ReviewClient("http://localhost:" + http.getAddress().getPort(), "secret");
     }
@@ -128,6 +146,7 @@ class ServerStoreTest {
                 Map<String, Object> row = new LinkedHashMap<>(Map.of("call_id", call.callId(), "seq", "" + call.seq(), "signature", call.signature(),
                         "caller_line", call.callerLine(), "return_type", call.returnType(), "ts_in", "1", "ts_out", "2"));
                 row.put("parent_call_id", call.parentCallId());
+                row.put("code_source", call.codeSource());
                 answer.append(json(row)).append('\n');
             }
         } else if (path.endsWith("/values")) {
